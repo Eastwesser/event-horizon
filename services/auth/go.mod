@@ -3,7 +3,7 @@ module github.com/Eastwesser/event-horizon/services/auth
 go 1.26.0
 
 require (
-	github.com/golang-jwt/jwt/v5 v5.3.1
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
 	github.com/redis/go-redis/v9 v9.24.1
 	go.opentelemetry.io/otel v1.47.0 // indirect
@@ -67,5 +67,5 @@ require (
 	github.com/Eastwesser/event-horizon/pkg/sqb v0.0.0
 	github.com/Eastwesser/event-horizon/platform v0.0.0-20261127191611-e298f919ef20
 	github.com/Eastwesser/event-horizon/services/auth/proto v0.0.0-20261127191611-e298f919ef20
-	github.com/alicebob/miniredis/v2 v2.40.0
+	github.com/alicebob/miniredis/v2 v2.41.0
 )
