@@ -173,6 +173,11 @@ tidy-all-back:
 		(cd services/$$service && GOWORK=off go get -u=patch ./... && GOWORK=off go mod tidy); \
 	done
 
+vendor:
+	@echo "📦 Syncing vendor..."
+	go work vendor
+	@echo "✅ Vendor updated"
+
 tidy-all-front:
 	@echo "===== TIDY frontend ====="
 	cd frontend && npm update && npm audit fix
