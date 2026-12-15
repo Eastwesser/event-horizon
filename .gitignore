@@ -59,6 +59,7 @@ unrelated/
 unrelated
 services/*/*-service
 !services/*/*-service/
+vendor/
 
 # Local Cursor / agent tooling
 .cursor/
