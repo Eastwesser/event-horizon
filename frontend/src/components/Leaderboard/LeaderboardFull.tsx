@@ -9,6 +9,7 @@ import { FilterChip } from '../ui/FilterChip';
 import { cn } from '../../lib/cn';
 import { Icon, IconLabel } from '../ui/Icon';
 import { GAME_LB_TABS, type GameTabId } from '../../lib/gameIcons';
+import { formatScore } from '../../lib/formatPrice';
 
 interface LeaderboardEntry {
   rank: number;
@@ -40,7 +41,9 @@ export function LeaderboardFull() {
 
   const paramGame = searchParams.get('game');
   const paramLevel = Number(searchParams.get('level') || '1');
-  const highlightUser = searchParams.get('highlight') || searchParams.get('user_id') || '';
+  const highlightParam = searchParams.get('highlight') || searchParams.get('user_id') || '';
+  const highlightUser =
+    highlightParam === 'me' ? localStorage.getItem('userId') || '' : highlightParam;
 
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -165,7 +168,7 @@ export function LeaderboardFull() {
                     {entry.nickname || entry.user_email || entry.userId.slice(0, 8)}
                   </p>
                 </div>
-                <span className="font-hud text-horizon-gold">{entry.score}</span>
+                <span className="font-hud text-horizon-gold">{formatScore(entry.score)}</span>
               </li>
             );
           })}

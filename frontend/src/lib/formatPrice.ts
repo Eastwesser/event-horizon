@@ -16,3 +16,9 @@ export function formatTicketAmount(tickets: number | null | undefined): string {
   const n = typeof tickets === 'number' && Number.isFinite(tickets) ? tickets : 0;
   return n === 0 ? 'Бесплатно' : `${n} билетиков`;
 }
+
+/** Shared leaderboard / history score rendering. */
+export function formatScore(score: number | null | undefined): string {
+  const n = typeof score === 'number' && Number.isFinite(score) ? score : 0;
+  return n.toLocaleString();
+}

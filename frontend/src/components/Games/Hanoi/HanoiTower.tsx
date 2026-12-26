@@ -418,11 +418,13 @@ export function HanoiTower() {
     const toEl = pegRefs.current[animating.to];
     if (!toEl) return undefined;
     const toRect = toEl.getBoundingClientRect();
+    const x = toRect.left + toRect.width / 2;
+    const y = toRect.top + 40;
     return {
       width: `${ringWidthPx(animating.disk, toRect.width)}px`,
-      left: toRect.left + toRect.width / 2,
-      top: toRect.top + 40,
-      transform: 'translateX(-50%)',
+      left: 0,
+      top: 0,
+      transform: `translate(${x}px, ${y}px) translateX(-50%)`,
       ...diskTone(animating.disk),
     };
   };
@@ -432,11 +434,13 @@ export function HanoiTower() {
     const fromEl = pegRefs.current[animating.from];
     if (!fromEl) return undefined;
     const fromRect = fromEl.getBoundingClientRect();
+    const x = fromRect.left + fromRect.width / 2;
+    const y = fromRect.top + 40;
     return {
       width: `${ringWidthPx(animating.disk, fromRect.width)}px`,
-      left: fromRect.left + fromRect.width / 2,
-      top: fromRect.top + 40,
-      transform: 'translateX(-50%)',
+      left: 0,
+      top: 0,
+      transform: `translate(${x}px, ${y}px) translateX(-50%)`,
       ...diskTone(animating.disk),
     };
   };

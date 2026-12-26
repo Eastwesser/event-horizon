@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { FilterChip } from '../ui/FilterChip';
 import { Icon, IconLabel } from '../ui/Icon';
 import { GAME_LB_TABS, type GameTabId } from '../../lib/gameIcons';
+import { formatScore } from '../../lib/formatPrice';
 
 interface LeaderboardEntry {
   nickname: string;
@@ -193,7 +194,7 @@ export function Leaderboard({ gameId }: LeaderboardProps) {
                     </span>
                   </div>
                   <div className="font-hud text-sm tabular-nums text-horizon-gold">
-                    {score.toLocaleString()}
+                    {formatScore(score)}
                   </div>
                 </div>
               );

@@ -218,7 +218,7 @@
   z-index: 1000;
   pointer-events: none;
   box-sizing: border-box;
-  transition: left 0.25s ease, top 0.25s ease;
+  transition: transform 0.25s ease;
   filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.45));
 }
 

@@ -9,6 +9,7 @@ import { Spinner } from '../ui/Spinner';
 import { FilterChip } from '../ui/FilterChip';
 import { IconLabel } from '../ui/Icon';
 import { gameIcon } from '../../lib/gameIcons';
+import { formatScore } from '../../lib/formatPrice';
 import { Badge } from '../ui/Badge';
 
 const PAGE_SIZE = 50;
@@ -160,7 +161,7 @@ export function HistoryPage() {
                           Игра: {payload.game_id || 'Неизвестно'}
                         </IconLabel>
                         <span>•</span>
-                        <span>Результат: {payload.score || 0} очков</span>
+                        <span>Результат: {formatScore(typeof payload.score === 'number' ? payload.score : Number(payload.score))} очков</span>
                         {payload.is_record && (
                           <Badge tone="gold">Рекорд!</Badge>
                         )}
