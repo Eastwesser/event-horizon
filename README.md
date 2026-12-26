@@ -283,8 +283,10 @@ Full command kit + Prom/Grafana gap list: [`confluence/history/2026-10/09.10.202
 | Profile | 50060 | 9099 | 5464 `eventhorizon_profile` | 6385 |
 | Authors | 50061 | 9104 | 5468 `eventhorizon_authors` | 6387 |
 | History | 50062 | 9105 | 5469 `eventhorizon_history` | — |
-| Gateway | HTTP 8081, 8082, 8083 | не проброшен | — | 6379 (общий с Auth) |
+| Gateway | HTTP 8081, 8082, 8083 (хост) → **8080** в контейнере | не проброшен | — | 6379 (общий с Auth) |
 | Balancer | HTTP 8079 | 9098 | — | — |
+
+Балансер в docker-сети ходит на `gateway:8080` (не на 8081–8083). См. `services/balancer/README.md`.
 
 Gateway слушает метрики внутри контейнера (`9095`, `9096`, `9097`). На хост они не выведены: `9095` и `9096` на хосте — это Shop и Inventory, `9097` — NATS Hub. Prometheus ходит по именам `gateway:9095`, `shop:9095` внутри docker-сети, это разные контейнеры. Redis `6380` (`redis-game`) поднят, процесс Game к нему не подключён. Mongo в этом compose нет: Inventory пишет в Postgres.
 

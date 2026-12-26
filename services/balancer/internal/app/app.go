@@ -43,6 +43,7 @@ func New(ctx context.Context) (*App, error) {
 	log := logger.NewFrom(level, format)
 	a := &App{log: log, closer: closer.New(log)}
 
+	// Defaults use container port 8080 (compose publishes gateways as 8081–8083 on the host).
 	backends := []string{
 		getenv("BALANCER_BACKEND_1", "http://gateway:8080"),
 		getenv("BALANCER_BACKEND_2", "http://gateway-2:8080"),

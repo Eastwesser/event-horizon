@@ -6,54 +6,25 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
-	"sync"
 	"sync/atomic"
 
 	"github.com/Eastwesser/event-horizon/services/balancer/internal/metrics"
 )
 
 type Backend struct {
-    URL         *url.URL
-    ActiveConns int32
-    // Mutex       sync.Mutex
-    Healthy     atomic.Bool // set by the health-check goroutine in app
-    Proxy       *httputil.ReverseProxy
+	URL         *url.URL
+	ActiveConns int32
+	Healthy     atomic.Bool // set by the health-check goroutine in app
+	Proxy       *httputil.ReverseProxy
 }
 
+// LeastConnBalancer picks the healthy backend with the fewest active connections.
+// The backends slice is fixed after NewLeastConnBalancer; only per-backend fields change.
 type LeastConnBalancer struct {
 	backends []*Backend
-	mu       sync.RWMutex
 	log      *slog.Logger
 }
 
-// func NewLeastConnBalancer(urls []string) *LeastConnBalancer {
-//     backends := make([]*Backend, 0, len(urls))
-
-//     for _, rawURL := range urls {
-//         u, err := url.Parse(rawURL)
-//         if err != nil {
-//             log.Printf("Failed to parse URL %s: %v", rawURL, err)
-//             continue
-//         }
-
-//         backend := &Backend{
-//             URL:   u,
-//             Proxy: httputil.NewSingleHostReverseProxy(u),
-//         }
-
-//         // custom proxy for logging
-//         backend.Proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-//             log.Printf("Proxy error: %v", err)
-//             http.Error(w, "Backend error", http.StatusBadGateway)
-//         }
-
-//         backends = append(backends, backend)
-//     }
-
-//     return &LeastConnBalancer{
-//         backends: backends,
-//     }
-// }
 func NewLeastConnBalancer(urls []string, log *slog.Logger) *LeastConnBalancer {
 	if log == nil {
 		log = slog.Default()
@@ -88,32 +59,8 @@ func NewLeastConnBalancer(urls []string, log *slog.Logger) *LeastConnBalancer {
 	}
 }
 
-// func (lb *LeastConnBalancer) getLeastConnBackend() *Backend {
-//     lb.mu.RLock()
-//     defer lb.mu.RUnlock()
-
-//     if len(lb.backends) == 0 {
-//         return nil
-//     }
-
-//     var selected *Backend
-//     var minConns int32 = 2147483647 // MaxInt32
-
-//     for _, b := range lb.backends {
-//         conns := atomic.LoadInt32(&b.ActiveConns)
-//         if conns < minConns {
-//             minConns = conns
-//             selected = b
-//         }
-//     }
-
-//     return selected
-// }
-
 // Backends exposes the slice for the health-check goroutine.
 func (lb *LeastConnBalancer) Backends() []*Backend {
-	lb.mu.RLock()
-	defer lb.mu.RUnlock()
 	return lb.backends
 }
 
@@ -126,9 +73,6 @@ func (lb *LeastConnBalancer) getLeastConnBackend() *Backend {
 // When several backends share the minimum ActiveConns, pick one at random (jitter)
 // so sequential traffic is spread across the pool instead of always hitting the first.
 func (lb *LeastConnBalancer) getLeastConnBackendExcluding(skip map[*Backend]struct{}) *Backend {
-	lb.mu.RLock()
-	defer lb.mu.RUnlock()
-
 	if len(lb.backends) == 0 {
 		return nil
 	}
@@ -165,20 +109,7 @@ func (lb *LeastConnBalancer) getLeastConnBackendExcluding(skip map[*Backend]stru
 	return candidates[rand.IntN(len(candidates))]
 }
 
-// func (lb *LeastConnBalancer) getTotalActiveConns() int32 {
-//     lb.mu.RLock()
-//     defer lb.mu.RUnlock()
-    
-//     var total int32
-//     for _, b := range lb.backends {
-//         total += atomic.LoadInt32(&b.ActiveConns)
-//     }
-//     return total
-// }
 func (lb *LeastConnBalancer) getTotalActiveConns() int32 {
-	lb.mu.RLock()
-	defer lb.mu.RUnlock()
-
 	var total int32
 	for _, b := range lb.backends {
 		total += atomic.LoadInt32(&b.ActiveConns)
@@ -188,8 +119,6 @@ func (lb *LeastConnBalancer) getTotalActiveConns() int32 {
 
 // HealthyBackends returns how many backends are currently healthy (for /ready).
 func (lb *LeastConnBalancer) HealthyBackends() int {
-	lb.mu.RLock()
-	defer lb.mu.RUnlock()
 	var n int
 	for _, b := range lb.backends {
 		if b.Healthy.Load() {
