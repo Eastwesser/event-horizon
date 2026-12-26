@@ -2,22 +2,12 @@ package worker
 
 import (
 	"context"
-	"encoding/json"
-	"log"
-	"strings"
+	"sync"
 
 	"github.com/nats-io/nats.go"
 
 	"github.com/Eastwesser/event-horizon/services/analytics/internal/service"
 )
-
-var subjects = []string{
-	"payment.completed",
-	"author.upserted",
-	"shop.purchased",
-	"score.updated",
-	"user.registered",
-}
 
 type IngestWorker struct {
 	js  nats.JetStreamContext
@@ -28,31 +18,19 @@ func NewIngestWorker(js nats.JetStreamContext, svc *service.AnalyticsService) *I
 	return &IngestWorker{js: js, svc: svc}
 }
 
+// Start runs one JetStream durable consumer goroutine per subject.
 func (w *IngestWorker) Start(ctx context.Context) {
 	if w.js == nil {
 		return
 	}
-	for _, subj := range subjects {
+	var wg sync.WaitGroup
+	for _, subj := range Subjects {
 		s := subj
-		durable := "analytics-" + strings.ReplaceAll(s, ".", "-")
-		_, err := w.js.Subscribe(s, func(msg *nats.Msg) {
-			userID := ""
-			var raw map[string]any
-			if err := json.Unmarshal(msg.Data, &raw); err == nil {
-				if v, ok := raw["user_id"].(string); ok {
-					userID = v
-				}
-			}
-			if err := w.svc.RecordEvent(context.Background(), userID, s, string(msg.Data)); err != nil {
-				log.Printf("analytics ingest %s: %v", s, err)
-				_ = msg.Nak()
-				return
-			}
-			_ = msg.Ack()
-		}, nats.Durable(durable), nats.ManualAck())
-		if err != nil {
-			log.Printf("analytics subscribe %s: %v", s, err)
-		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			runSubjectConsumer(ctx, w.js, w.svc, s)
+		}()
 	}
-	<-ctx.Done()
+	wg.Wait()
 }

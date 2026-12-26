@@ -1360,22 +1360,30 @@ func runGateway() {
 				defer func() { <-sem }()
 
 				var lamps, tickets int32
-				if bal, err := billingClient.GetAllBalances(ctx, &billingPb.GetAllBalancesRequest{UserId: u.GetUserId()}); err == nil {
-					for _, b := range bal.GetBalances() {
-						switch b.GetCurrency() {
-						case billingPb.CurrencyType_LAMPS:
-							lamps = b.GetBalance()
-						case billingPb.CurrencyType_TICKETS:
-							tickets = b.GetBalance()
+				if balAny, err := billingCB.Execute(func() (any, error) {
+					return billingClient.GetAllBalances(ctx, &billingPb.GetAllBalancesRequest{UserId: u.GetUserId()})
+				}); err == nil {
+					if bal, ok := balAny.(*billingPb.GetAllBalancesResponse); ok {
+						for _, b := range bal.GetBalances() {
+							switch b.GetCurrency() {
+							case billingPb.CurrencyType_LAMPS:
+								lamps = b.GetBalance()
+							case billingPb.CurrencyType_TICKETS:
+								tickets = b.GetBalance()
+							}
 						}
 					}
 				}
 				subH := gin.H{"active": false, "plan": "", "status": "none"}
-				if sub, err := paymentClient.GetSubscription(ctx, &paymentPb.GetSubscriptionRequest{UserId: u.GetUserId()}); err == nil && sub != nil {
-					subH = gin.H{
-						"active": sub.GetActive(),
-						"plan":   sub.GetPlan(),
-						"status": sub.GetStatus(),
+				if subAny, err := paymentCB.Execute(func() (any, error) {
+					return paymentClient.GetSubscription(ctx, &paymentPb.GetSubscriptionRequest{UserId: u.GetUserId()})
+				}); err == nil {
+					if sub, ok := subAny.(*paymentPb.GetSubscriptionResponse); ok && sub != nil {
+						subH = gin.H{
+							"active": sub.GetActive(),
+							"plan":   sub.GetPlan(),
+							"status": sub.GetStatus(),
+						}
 					}
 				}
 

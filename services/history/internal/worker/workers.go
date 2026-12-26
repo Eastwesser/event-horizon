@@ -2,26 +2,14 @@ package worker
 
 import (
 	"context"
-	"encoding/json"
 	"log"
-	"strings"
+	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go"
 
 	"github.com/Eastwesser/event-horizon/services/history/internal/service"
 )
-
-// NATS subjects mirrored into history trail.
-// Gateway register publishes event.user.registered; store as user.registered for FE filters.
-var subjects = []string{
-	"payment.completed",
-	"author.upserted",
-	"shop.purchased",
-	"score.updated",
-	"user.registered",
-	"event.user.registered",
-}
 
 type IngestWorker struct {
 	js  nats.JetStreamContext
@@ -32,37 +20,21 @@ func NewIngestWorker(js nats.JetStreamContext, svc *service.HistoryService) *Ing
 	return &IngestWorker{js: js, svc: svc}
 }
 
+// Start runs one JetStream durable consumer goroutine per subject.
 func (w *IngestWorker) Start(ctx context.Context) {
 	if w.js == nil {
 		return
 	}
-	for _, subj := range subjects {
+	var wg sync.WaitGroup
+	for _, subj := range Subjects {
 		s := subj
-		_, err := w.js.Subscribe(s, func(msg *nats.Msg) {
-			var raw map[string]any
-			userID := ""
-			if err := json.Unmarshal(msg.Data, &raw); err == nil {
-				if v, ok := raw["user_id"].(string); ok {
-					userID = v
-				}
-			}
-			eventType := s
-			if s == "event.user.registered" {
-				eventType = "user.registered"
-			}
-			if _, err := w.svc.RecordEvent(context.Background(), userID, eventType, string(msg.Data)); err != nil {
-				log.Printf("history ingest %s: %v", s, err)
-				_ = msg.Nak()
-				return
-			}
-			_ = msg.Ack()
-		// }, nats.Durable("history-"+s), nats.ManualAck())
-		}, nats.Durable("history-"+strings.ReplaceAll(s, ".", "_")), nats.ManualAck())
-		if err != nil {
-			log.Printf("history subscribe %s: %v", s, err)
-		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			runSubjectConsumer(ctx, w.js, w.svc, s)
+		}()
 	}
-	<-ctx.Done()
+	wg.Wait()
 }
 
 type RetentionWorker struct {

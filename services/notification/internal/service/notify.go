@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -13,11 +14,14 @@ import (
 	"github.com/Eastwesser/event-horizon/platform/pkg/kafka"
 )
 
+var telegramRetryDelays = []time.Duration{0, time.Second, 3 * time.Second, 8 * time.Second}
+
 type Notifier struct {
-	log      *slog.Logger
-	token    string
-	chatID   string
-	client   *http.Client
+	log          *slog.Logger
+	token        string
+	chatID       string
+	client       *http.Client
+	telegramBase string // empty → https://api.telegram.org (tests override)
 }
 
 func NewNotifier(log *slog.Logger, token, chatID string) *Notifier {
@@ -53,28 +57,63 @@ func (n *Notifier) Handle(ctx context.Context, msg kafka.Message) error {
 	}
 }
 
+func (n *Notifier) telegramSendURL() string {
+	base := n.telegramBase
+	if base == "" {
+		base = "https://api.telegram.org"
+	}
+	return base + "/bot" + n.token + "/sendMessage"
+}
+
 func (n *Notifier) notify(ctx context.Context, text string) error {
 	n.log.Info("notification", "text", text)
 	if n.token == "" || n.chatID == "" {
 		return nil
 	}
-	body, _ := json.Marshal(map[string]string{
+	payload, _ := json.Marshal(map[string]string{
 		"chat_id": n.chatID,
 		"text":    text,
 	})
-	url := "https://api.telegram.org/bot" + n.token + "/sendMessage"
+	url := n.telegramSendURL()
+
+	var lastErr error
+	for attempt, wait := range telegramRetryDelays {
+		if wait > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(wait):
+			}
+		}
+		status, err := n.postTelegram(ctx, url, payload)
+		if err != nil {
+			lastErr = err
+			n.log.Warn("telegram send failed", "attempt", attempt+1, "err", err)
+			continue
+		}
+		if status < 300 {
+			return nil
+		}
+		lastErr = fmt.Errorf("telegram status %d", status)
+		if status < 500 && status != http.StatusTooManyRequests {
+			return lastErr
+		}
+		n.log.Warn("telegram retryable status", "attempt", attempt+1, "status", status)
+	}
+	return lastErr
+}
+
+func (n *Notifier) postTelegram(ctx context.Context, url string, body []byte) (int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := n.client.Do(req)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("telegram status %d", resp.StatusCode)
-	}
-	return nil
+	_, _ = io.Copy(io.Discard, resp.Body)
+	return resp.StatusCode, nil
 }
