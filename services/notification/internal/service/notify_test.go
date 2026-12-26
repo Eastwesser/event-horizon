@@ -42,7 +42,7 @@ func TestHandle_PurchasePaid_BadJSON(t *testing.T) {
 		Topic: kafka.TopicPurchasePaid,
 		Value: []byte("not-json"),
 	})
-	if err == nil {
-		t.Fatal("expected unmarshal error")
+	if err != nil {
+		t.Fatalf("poison payload should ack without retry: %v", err)
 	}
 }

@@ -95,19 +95,22 @@ func (c *InboxConsumer) handle(ctx context.Context, subject string, data []byte)
 	case SubjectApplicationSubmitted:
 		var e submittedEvent
 		if err := json.Unmarshal(data, &e); err != nil {
-			return err
+			c.log.Warn("inbox poison message, acking", "subject", subject, "err", err)
+			return nil
 		}
 		return c.inbox.HandleSubmitted(ctx, e.ApplicationID, e.UserID, e.DisplayName, e.AdminIDs)
 	case SubjectApplicationApproved:
 		var e approvedEvent
 		if err := json.Unmarshal(data, &e); err != nil {
-			return err
+			c.log.Warn("inbox poison message, acking", "subject", subject, "err", err)
+			return nil
 		}
 		return c.inbox.HandleApproved(ctx, e.ApplicationID, e.UserID)
 	case SubjectRecordBeaten:
 		var e recordBeatenEvent
 		if err := json.Unmarshal(data, &e); err != nil {
-			return err
+			c.log.Warn("inbox poison message, acking", "subject", subject, "err", err)
+			return nil
 		}
 		level := e.Level
 		if level < 1 {

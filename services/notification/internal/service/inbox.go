@@ -15,6 +15,9 @@ type InboxStore interface {
 	MarkRead(ctx context.Context, userID, notificationID string) (int64, error)
 }
 
+// maxAdminNotifyFanOut caps inbox rows created from one author.application.submitted event.
+const maxAdminNotifyFanOut = 50
+
 type InboxService struct {
 	repo InboxStore
 	log  *slog.Logger
@@ -46,6 +49,11 @@ func (s *InboxService) HandleSubmitted(ctx context.Context, applicationID, appli
 	if len(adminIDs) == 0 {
 		s.log.Warn("author.application.submitted: no admin_ids", "application_id", applicationID)
 		return nil
+	}
+	if len(adminIDs) > maxAdminNotifyFanOut {
+		s.log.Warn("author.application.submitted: truncating admin fan-out",
+			"application_id", applicationID, "admins", len(adminIDs), "cap", maxAdminNotifyFanOut)
+		adminIDs = adminIDs[:maxAdminNotifyFanOut]
 	}
 	name := strings.TrimSpace(displayName)
 	if name == "" {

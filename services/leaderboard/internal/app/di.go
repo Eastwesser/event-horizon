@@ -187,8 +187,8 @@ func (a *App) initRedis(ctx context.Context) error {
 		}
 		for level := 1; level <= maxLevel; level++ {
 			a.log.Info("restoring leaderboard", "game", gameID, "level", level)
-			if err := redisRepo.RestoreFromPostgres(ctx, gameID, level); err != nil {
-				a.log.Warn("failed to restore leaderboard", "game", gameID, "level", level, "err", err)
+			if err := redisRepo.RestoreFromPostgresBackoff(ctx, gameID, level); err != nil {
+				a.log.Warn("failed to restore leaderboard after retries", "game", gameID, "level", level, "err", err)
 			}
 		}
 	}
@@ -288,18 +288,29 @@ func (a *App) initNATS(_ context.Context) error {
 		if top, topErr := svc.GetTopScores(msgCtx, event.GameID, 1, level); topErr == nil && len(top) > 0 {
 			prev := top[0]
 			if prev.UserID != "" && prev.UserID != event.UserID && event.Score > prev.Score {
-				payload, _ := json.Marshal(map[string]any{
-					"event":             "leaderboard.record_beaten",
-					"beaten_user_id":    prev.UserID,
-					"new_user_id":       event.UserID,
-					"new_nickname":      event.Nickname,
-					"game_id":           event.GameID,
-					"level":             level,
-					"new_score":         event.Score,
-					"previous_score":    prev.Score,
-				})
-				if _, pubErr := js.Publish("event.leaderboard.record_beaten", payload); pubErr != nil {
-					a.log.Error("publish record_beaten", "err", pubErr)
+				allow := true
+				if a.di.repo != nil {
+					var rlErr error
+					allow, rlErr = a.di.repo.TryAcquireRecordBeatenNotify(msgCtx, prev.UserID, event.GameID, level)
+					if rlErr != nil {
+						a.log.Warn("record_beaten rate limit check", "err", rlErr)
+						allow = true
+					}
+				}
+				if allow {
+					payload, _ := json.Marshal(map[string]any{
+						"event":          "leaderboard.record_beaten",
+						"beaten_user_id": prev.UserID,
+						"new_user_id":    event.UserID,
+						"new_nickname":   event.Nickname,
+						"game_id":        event.GameID,
+						"level":          level,
+						"new_score":      event.Score,
+						"previous_score": prev.Score,
+					})
+					if _, pubErr := js.Publish("event.leaderboard.record_beaten", payload); pubErr != nil {
+						a.log.Error("publish record_beaten", "err", pubErr)
+					}
 				}
 			}
 		}

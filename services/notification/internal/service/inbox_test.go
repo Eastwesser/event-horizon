@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"testing"
 
@@ -81,6 +82,21 @@ func TestHandleApproved(t *testing.T) {
 	}
 	if len(st.items) != 1 || st.items[0].Link != "/author/dashboard" {
 		t.Fatalf("unexpected: %+v", st.items)
+	}
+}
+
+func TestHandleSubmitted_TruncatesLargeFanOut(t *testing.T) {
+	st := &memStore{}
+	s := NewInbox(st, slog.Default())
+	admins := make([]string, maxAdminNotifyFanOut+10)
+	for i := range admins {
+		admins[i] = fmt.Sprintf("admin-%d", i)
+	}
+	if err := s.HandleSubmitted(context.Background(), "app1", "u1", "X", admins); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.items) != maxAdminNotifyFanOut {
+		t.Fatalf("want %d rows, got %d", maxAdminNotifyFanOut, len(st.items))
 	}
 }
 

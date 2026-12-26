@@ -237,6 +237,35 @@ func (r *RedisLeaderboardRepo) SaveUserInfo(ctx context.Context, gameID, userID,
 	return nil
 }
 
+const recordBeatenNotifyCooldown = 10 * time.Minute
+
+// TryAcquireRecordBeatenNotify returns true when we may emit a record_beaten event for this victim/game/level.
+func (r *RedisLeaderboardRepo) TryAcquireRecordBeatenNotify(ctx context.Context, beatenUserID, gameID string, level int) (bool, error) {
+	level = normalizeLevel(level)
+	key := fmt.Sprintf("lb:record_beaten:%s:%s:%d", gameID, beatenUserID, level)
+	return r.client.SetNX(ctx, key, 1, recordBeatenNotifyCooldown).Result()
+}
+
+// RestoreFromPostgresBackoff retries RestoreFromPostgres when Postgres is temporarily unavailable.
+func (r *RedisLeaderboardRepo) RestoreFromPostgresBackoff(ctx context.Context, gameID string, level int) error {
+	var last error
+	for attempt := 0; attempt < 4; attempt++ {
+		if attempt > 0 {
+			wait := time.Duration(attempt) * 500 * time.Millisecond
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(wait):
+			}
+		}
+		last = r.RestoreFromPostgres(ctx, gameID, level)
+		if last == nil {
+			return nil
+		}
+	}
+	return last
+}
+
 // RestoreFromPostgres loads records for one game+level into Redis.
 func (r *RedisLeaderboardRepo) RestoreFromPostgres(ctx context.Context, gameID string, level int) error {
 	level = normalizeLevel(level)

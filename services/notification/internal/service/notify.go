@@ -34,14 +34,16 @@ func (n *Notifier) Handle(ctx context.Context, msg kafka.Message) error {
 	case kafka.TopicPurchasePaid:
 		e, err := events.UnmarshalPurchasePaid(msg.Value)
 		if err != nil {
-			return err
+			n.log.Warn("purchase notify poison payload, skipping", "topic", msg.Topic, "err", err)
+			return nil
 		}
 		return n.notify(ctx, fmt.Sprintf("PurchasePaid: user=%s item=%s price=%d purchase=%s",
 			e.UserUUID, e.ItemUUID, e.Price, e.PurchaseUUID))
 	case kafka.TopicPurchaseFulfilled:
 		e, err := events.UnmarshalPurchaseFulfilled(msg.Value)
 		if err != nil {
-			return err
+			n.log.Warn("purchase notify poison payload, skipping", "topic", msg.Topic, "err", err)
+			return nil
 		}
 		return n.notify(ctx, fmt.Sprintf("PurchaseFulfilled: user=%s item=%s purchase=%s",
 			e.UserUUID, e.ItemUUID, e.PurchaseUUID))
