@@ -37,7 +37,7 @@ func (h *GRPCHandler) CreateCheckout(ctx context.Context, req *pb.CreateCheckout
 }
 
 func (h *GRPCHandler) ConfirmPayment(ctx context.Context, req *pb.ConfirmPaymentRequest) (*pb.ConfirmPaymentResponse, error) {
-	sub, err := h.svc.ConfirmPayment(ctx, req.GetPaymentId(), req.GetProviderRef(), req.GetWebhookSecret())
+	sub, err := h.svc.ConfirmPayment(ctx, req.GetPaymentId(), req.GetProviderRef(), req.GetWebhookSecret(), int(req.GetAmountRub()))
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -97,7 +97,7 @@ func mapErr(err error) error {
 	switch {
 	case errors.Is(err, model.ErrNotFound):
 		return status.Error(codes.NotFound, err.Error())
-	case errors.Is(err, model.ErrInvalidInput), errors.Is(err, model.ErrInvalidStatus):
+	case errors.Is(err, model.ErrInvalidInput), errors.Is(err, model.ErrInvalidStatus), errors.Is(err, model.ErrAmountMismatch):
 		return status.Error(codes.InvalidArgument, err.Error())
 	case errors.Is(err, model.ErrUnauthorized):
 		return status.Error(codes.PermissionDenied, err.Error())

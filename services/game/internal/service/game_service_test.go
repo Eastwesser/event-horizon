@@ -127,6 +127,22 @@ func TestSubmitScore_FlappyNewRecord(t *testing.T) {
 	}
 }
 
+func TestSubmitScore_Twenty48BelowMinRejected(t *testing.T) {
+	svc := NewGameService(&mockGameRepo{}, nil, nil)
+	resp, err := svc.SubmitScore(context.Background(), &SubmitScoreRequest{
+		UserID: "u1", GameID: "twenty48", Score: 12, Level: 1,
+	})
+	if err != nil || resp.Success {
+		t.Fatalf("%+v err=%v", resp, err)
+	}
+	resp, err = svc.SubmitScore(context.Background(), &SubmitScoreRequest{
+		UserID: "u1", GameID: "twenty48", Score: 400, Level: 1, UserEmail: "a@b.c", Nickname: "n",
+	})
+	if err != nil || !resp.Success {
+		t.Fatalf("%+v err=%v", resp, err)
+	}
+}
+
 func TestSubmitScore_FlappyNonRecord(t *testing.T) {
 	repo := &mockGameRepo{highscore: 100}
 	svc := NewGameService(repo, nil, nil)

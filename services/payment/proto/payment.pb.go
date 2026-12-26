@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        v4.25.1
-// source: proto/payment.proto
+// source: payment.proto
 
 package payment
 
@@ -32,7 +32,7 @@ type CreateCheckoutRequest struct {
 
 func (x *CreateCheckoutRequest) Reset() {
 	*x = CreateCheckoutRequest{}
-	mi := &file_proto_payment_proto_msgTypes[0]
+	mi := &file_payment_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -44,7 +44,7 @@ func (x *CreateCheckoutRequest) String() string {
 func (*CreateCheckoutRequest) ProtoMessage() {}
 
 func (x *CreateCheckoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[0]
+	mi := &file_payment_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -57,7 +57,7 @@ func (x *CreateCheckoutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCheckoutRequest.ProtoReflect.Descriptor instead.
 func (*CreateCheckoutRequest) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{0}
+	return file_payment_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *CreateCheckoutRequest) GetUserId() string {
@@ -87,7 +87,7 @@ type CreateCheckoutResponse struct {
 
 func (x *CreateCheckoutResponse) Reset() {
 	*x = CreateCheckoutResponse{}
-	mi := &file_proto_payment_proto_msgTypes[1]
+	mi := &file_payment_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -99,7 +99,7 @@ func (x *CreateCheckoutResponse) String() string {
 func (*CreateCheckoutResponse) ProtoMessage() {}
 
 func (x *CreateCheckoutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[1]
+	mi := &file_payment_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -112,7 +112,7 @@ func (x *CreateCheckoutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCheckoutResponse.ProtoReflect.Descriptor instead.
 func (*CreateCheckoutResponse) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{1}
+	return file_payment_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *CreateCheckoutResponse) GetPaymentId() string {
@@ -155,13 +155,15 @@ type ConfirmPaymentRequest struct {
 	PaymentId     string                 `protobuf:"bytes,1,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
 	ProviderRef   string                 `protobuf:"bytes,2,opt,name=provider_ref,json=providerRef,proto3" json:"provider_ref,omitempty"`
 	WebhookSecret string                 `protobuf:"bytes,3,opt,name=webhook_secret,json=webhookSecret,proto3" json:"webhook_secret,omitempty"`
+	// Provider-reported amount in RUB; must match payments.amount_rub when set (>0).
+	AmountRub     int32 `protobuf:"varint,4,opt,name=amount_rub,json=amountRub,proto3" json:"amount_rub,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConfirmPaymentRequest) Reset() {
 	*x = ConfirmPaymentRequest{}
-	mi := &file_proto_payment_proto_msgTypes[2]
+	mi := &file_payment_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -173,7 +175,7 @@ func (x *ConfirmPaymentRequest) String() string {
 func (*ConfirmPaymentRequest) ProtoMessage() {}
 
 func (x *ConfirmPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[2]
+	mi := &file_payment_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -186,7 +188,7 @@ func (x *ConfirmPaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmPaymentRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{2}
+	return file_payment_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ConfirmPaymentRequest) GetPaymentId() string {
@@ -210,6 +212,13 @@ func (x *ConfirmPaymentRequest) GetWebhookSecret() string {
 	return ""
 }
 
+func (x *ConfirmPaymentRequest) GetAmountRub() int32 {
+	if x != nil {
+		return x.AmountRub
+	}
+	return 0
+}
+
 type ConfirmPaymentResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Success        bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
@@ -222,7 +231,7 @@ type ConfirmPaymentResponse struct {
 
 func (x *ConfirmPaymentResponse) Reset() {
 	*x = ConfirmPaymentResponse{}
-	mi := &file_proto_payment_proto_msgTypes[3]
+	mi := &file_payment_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -234,7 +243,7 @@ func (x *ConfirmPaymentResponse) String() string {
 func (*ConfirmPaymentResponse) ProtoMessage() {}
 
 func (x *ConfirmPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[3]
+	mi := &file_payment_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -247,7 +256,7 @@ func (x *ConfirmPaymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmPaymentResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{3}
+	return file_payment_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ConfirmPaymentResponse) GetSuccess() bool {
@@ -287,7 +296,7 @@ type GetSubscriptionRequest struct {
 
 func (x *GetSubscriptionRequest) Reset() {
 	*x = GetSubscriptionRequest{}
-	mi := &file_proto_payment_proto_msgTypes[4]
+	mi := &file_payment_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -299,7 +308,7 @@ func (x *GetSubscriptionRequest) String() string {
 func (*GetSubscriptionRequest) ProtoMessage() {}
 
 func (x *GetSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[4]
+	mi := &file_payment_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -312,7 +321,7 @@ func (x *GetSubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*GetSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{4}
+	return file_payment_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetSubscriptionRequest) GetUserId() string {
@@ -335,7 +344,7 @@ type GetSubscriptionResponse struct {
 
 func (x *GetSubscriptionResponse) Reset() {
 	*x = GetSubscriptionResponse{}
-	mi := &file_proto_payment_proto_msgTypes[5]
+	mi := &file_payment_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -347,7 +356,7 @@ func (x *GetSubscriptionResponse) String() string {
 func (*GetSubscriptionResponse) ProtoMessage() {}
 
 func (x *GetSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[5]
+	mi := &file_payment_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -360,7 +369,7 @@ func (x *GetSubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*GetSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{5}
+	return file_payment_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetSubscriptionResponse) GetActive() bool {
@@ -407,7 +416,7 @@ type CanPurchaseMerchRequest struct {
 
 func (x *CanPurchaseMerchRequest) Reset() {
 	*x = CanPurchaseMerchRequest{}
-	mi := &file_proto_payment_proto_msgTypes[6]
+	mi := &file_payment_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -419,7 +428,7 @@ func (x *CanPurchaseMerchRequest) String() string {
 func (*CanPurchaseMerchRequest) ProtoMessage() {}
 
 func (x *CanPurchaseMerchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[6]
+	mi := &file_payment_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -432,7 +441,7 @@ func (x *CanPurchaseMerchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CanPurchaseMerchRequest.ProtoReflect.Descriptor instead.
 func (*CanPurchaseMerchRequest) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{6}
+	return file_payment_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CanPurchaseMerchRequest) GetUserId() string {
@@ -452,7 +461,7 @@ type CanPurchaseMerchResponse struct {
 
 func (x *CanPurchaseMerchResponse) Reset() {
 	*x = CanPurchaseMerchResponse{}
-	mi := &file_proto_payment_proto_msgTypes[7]
+	mi := &file_payment_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -464,7 +473,7 @@ func (x *CanPurchaseMerchResponse) String() string {
 func (*CanPurchaseMerchResponse) ProtoMessage() {}
 
 func (x *CanPurchaseMerchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[7]
+	mi := &file_payment_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -477,7 +486,7 @@ func (x *CanPurchaseMerchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CanPurchaseMerchResponse.ProtoReflect.Descriptor instead.
 func (*CanPurchaseMerchResponse) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{7}
+	return file_payment_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CanPurchaseMerchResponse) GetAllowed() bool {
@@ -505,7 +514,7 @@ type GrantSubscriptionRequest struct {
 
 func (x *GrantSubscriptionRequest) Reset() {
 	*x = GrantSubscriptionRequest{}
-	mi := &file_proto_payment_proto_msgTypes[8]
+	mi := &file_payment_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -517,7 +526,7 @@ func (x *GrantSubscriptionRequest) String() string {
 func (*GrantSubscriptionRequest) ProtoMessage() {}
 
 func (x *GrantSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[8]
+	mi := &file_payment_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -530,7 +539,7 @@ func (x *GrantSubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*GrantSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{8}
+	return file_payment_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GrantSubscriptionRequest) GetUserId() string {
@@ -565,7 +574,7 @@ type GrantSubscriptionResponse struct {
 
 func (x *GrantSubscriptionResponse) Reset() {
 	*x = GrantSubscriptionResponse{}
-	mi := &file_proto_payment_proto_msgTypes[9]
+	mi := &file_payment_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -577,7 +586,7 @@ func (x *GrantSubscriptionResponse) String() string {
 func (*GrantSubscriptionResponse) ProtoMessage() {}
 
 func (x *GrantSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[9]
+	mi := &file_payment_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -590,7 +599,7 @@ func (x *GrantSubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*GrantSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{9}
+	return file_payment_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GrantSubscriptionResponse) GetSuccess() bool {
@@ -623,7 +632,7 @@ type RevokeSubscriptionRequest struct {
 
 func (x *RevokeSubscriptionRequest) Reset() {
 	*x = RevokeSubscriptionRequest{}
-	mi := &file_proto_payment_proto_msgTypes[10]
+	mi := &file_payment_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -635,7 +644,7 @@ func (x *RevokeSubscriptionRequest) String() string {
 func (*RevokeSubscriptionRequest) ProtoMessage() {}
 
 func (x *RevokeSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[10]
+	mi := &file_payment_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -648,7 +657,7 @@ func (x *RevokeSubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{10}
+	return file_payment_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RevokeSubscriptionRequest) GetUserId() string {
@@ -668,7 +677,7 @@ type RevokeSubscriptionResponse struct {
 
 func (x *RevokeSubscriptionResponse) Reset() {
 	*x = RevokeSubscriptionResponse{}
-	mi := &file_proto_payment_proto_msgTypes[11]
+	mi := &file_payment_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -680,7 +689,7 @@ func (x *RevokeSubscriptionResponse) String() string {
 func (*RevokeSubscriptionResponse) ProtoMessage() {}
 
 func (x *RevokeSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_payment_proto_msgTypes[11]
+	mi := &file_payment_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -693,7 +702,7 @@ func (x *RevokeSubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*RevokeSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_proto_payment_proto_rawDescGZIP(), []int{11}
+	return file_payment_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RevokeSubscriptionResponse) GetSuccess() bool {
@@ -710,11 +719,11 @@ func (x *RevokeSubscriptionResponse) GetMessage() string {
 	return ""
 }
 
-var File_proto_payment_proto protoreflect.FileDescriptor
+var File_payment_proto protoreflect.FileDescriptor
 
-const file_proto_payment_proto_rawDesc = "" +
+const file_payment_proto_rawDesc = "" +
 	"\n" +
-	"\x13proto/payment.proto\x12\apayment\"D\n" +
+	"\rpayment.proto\x12\apayment\"D\n" +
 	"\x15CreateCheckoutRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
 	"\x04plan\x18\x02 \x01(\tR\x04plan\"\xa5\x01\n" +
@@ -725,12 +734,14 @@ const file_proto_payment_proto_rawDesc = "" +
 	"\n" +
 	"amount_rub\x18\x03 \x01(\x05R\tamountRub\x12\x12\n" +
 	"\x04plan\x18\x04 \x01(\tR\x04plan\x12\x16\n" +
-	"\x06status\x18\x05 \x01(\tR\x06status\"\x80\x01\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\"\x9f\x01\n" +
 	"\x15ConfirmPaymentRequest\x12\x1d\n" +
 	"\n" +
 	"payment_id\x18\x01 \x01(\tR\tpaymentId\x12!\n" +
 	"\fprovider_ref\x18\x02 \x01(\tR\vproviderRef\x12%\n" +
-	"\x0ewebhook_secret\x18\x03 \x01(\tR\rwebhookSecret\"\x9d\x01\n" +
+	"\x0ewebhook_secret\x18\x03 \x01(\tR\rwebhookSecret\x12\x1d\n" +
+	"\n" +
+	"amount_rub\x18\x04 \x01(\x05R\tamountRub\"\x9d\x01\n" +
 	"\x16ConfirmPaymentResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12'\n" +
@@ -772,19 +783,19 @@ const file_proto_payment_proto_rawDesc = "" +
 	"\x12RevokeSubscription\x12\".payment.RevokeSubscriptionRequest\x1a#.payment.RevokeSubscriptionResponseBDZBgithub.com/Eastwesser/event-horizon/services/payment/proto;paymentb\x06proto3"
 
 var (
-	file_proto_payment_proto_rawDescOnce sync.Once
-	file_proto_payment_proto_rawDescData []byte
+	file_payment_proto_rawDescOnce sync.Once
+	file_payment_proto_rawDescData []byte
 )
 
-func file_proto_payment_proto_rawDescGZIP() []byte {
-	file_proto_payment_proto_rawDescOnce.Do(func() {
-		file_proto_payment_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_proto_payment_proto_rawDesc), len(file_proto_payment_proto_rawDesc)))
+func file_payment_proto_rawDescGZIP() []byte {
+	file_payment_proto_rawDescOnce.Do(func() {
+		file_payment_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_payment_proto_rawDesc), len(file_payment_proto_rawDesc)))
 	})
-	return file_proto_payment_proto_rawDescData
+	return file_payment_proto_rawDescData
 }
 
-var file_proto_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
-var file_proto_payment_proto_goTypes = []any{
+var file_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_payment_proto_goTypes = []any{
 	(*CreateCheckoutRequest)(nil),      // 0: payment.CreateCheckoutRequest
 	(*CreateCheckoutResponse)(nil),     // 1: payment.CreateCheckoutResponse
 	(*ConfirmPaymentRequest)(nil),      // 2: payment.ConfirmPaymentRequest
@@ -798,7 +809,7 @@ var file_proto_payment_proto_goTypes = []any{
 	(*RevokeSubscriptionRequest)(nil),  // 10: payment.RevokeSubscriptionRequest
 	(*RevokeSubscriptionResponse)(nil), // 11: payment.RevokeSubscriptionResponse
 }
-var file_proto_payment_proto_depIdxs = []int32{
+var file_payment_proto_depIdxs = []int32{
 	0,  // 0: payment.PaymentService.CreateCheckout:input_type -> payment.CreateCheckoutRequest
 	2,  // 1: payment.PaymentService.ConfirmPayment:input_type -> payment.ConfirmPaymentRequest
 	4,  // 2: payment.PaymentService.GetSubscription:input_type -> payment.GetSubscriptionRequest
@@ -818,26 +829,26 @@ var file_proto_payment_proto_depIdxs = []int32{
 	0,  // [0:0] is the sub-list for field type_name
 }
 
-func init() { file_proto_payment_proto_init() }
-func file_proto_payment_proto_init() {
-	if File_proto_payment_proto != nil {
+func init() { file_payment_proto_init() }
+func file_payment_proto_init() {
+	if File_payment_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_payment_proto_rawDesc), len(file_proto_payment_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_payment_proto_rawDesc), len(file_payment_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_proto_payment_proto_goTypes,
-		DependencyIndexes: file_proto_payment_proto_depIdxs,
-		MessageInfos:      file_proto_payment_proto_msgTypes,
+		GoTypes:           file_payment_proto_goTypes,
+		DependencyIndexes: file_payment_proto_depIdxs,
+		MessageInfos:      file_payment_proto_msgTypes,
 	}.Build()
-	File_proto_payment_proto = out.File
-	file_proto_payment_proto_goTypes = nil
-	file_proto_payment_proto_depIdxs = nil
+	File_payment_proto = out.File
+	file_payment_proto_goTypes = nil
+	file_payment_proto_depIdxs = nil
 }

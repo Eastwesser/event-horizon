@@ -97,6 +97,17 @@ type gameService struct {
     billingClient billingPb.BillingServiceClient
 }
 
+// minRankedScore is the lowest score we accept for leaderboard/history/outbox per game.
+// Scores below this are rejected as spam (e.g. twenty48 score=12 with no real play).
+func minRankedScore(gameID string) (int32, bool) {
+	switch gameID {
+	case "twenty48":
+		return 400, true
+	default:
+		return 0, false
+	}
+}
+
 func NewGameService(repo repository.GameRepository, js nats.JetStreamContext, billingClient billingPb.BillingServiceClient) GameService {
     return &gameService{
         repo:          repo,
@@ -243,6 +254,13 @@ func (s *gameService) SubmitScore(ctx context.Context, req *SubmitScoreRequest) 
         return &SubmitScoreResponse{
             Success: false,
             Message: fmt.Sprintf("unknown game_id: %s", req.GameID),
+        }, nil
+    }
+
+    if floor, ok := minRankedScore(req.GameID); ok && int32(validatedScore) < floor {
+        return &SubmitScoreResponse{
+            Success: false,
+            Message: fmt.Sprintf("score below minimum (%d)", floor),
         }, nil
     }
 

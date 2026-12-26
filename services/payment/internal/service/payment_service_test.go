@@ -120,13 +120,22 @@ func TestGetSubscription_CacheHit(t *testing.T) {
 func TestConfirmPayment_UnauthorizedAndHappy(t *testing.T) {
 	store := &mockPayStore{payment: &model.Payment{ID: "p1", UserID: "u1", Plan: model.PlanPresent, AmountRub: 200}}
 	svc := New(store, &mockSubCache{}, "https://x", "sekrit", 30)
-	_, err := svc.ConfirmPayment(context.Background(), "p1", "ref", "wrong")
+	_, err := svc.ConfirmPayment(context.Background(), "p1", "ref", "wrong", 0)
 	if !errors.Is(err, model.ErrUnauthorized) {
 		t.Fatalf("%v", err)
 	}
-	sub, err := svc.ConfirmPayment(context.Background(), "p1", "ref", "sekrit")
+	sub, err := svc.ConfirmPayment(context.Background(), "p1", "ref", "sekrit", 200)
 	if err != nil || sub.UserID != "u1" || !store.setComplete {
 		t.Fatalf("%+v err=%v", sub, err)
+	}
+}
+
+func TestConfirmPayment_AmountMismatch(t *testing.T) {
+	store := &mockPayStore{payment: &model.Payment{ID: "p1", UserID: "u1", Plan: model.PlanPresent, AmountRub: 200}}
+	svc := New(store, nil, "", "sekrit", 30)
+	_, err := svc.ConfirmPayment(context.Background(), "p1", "ref", "sekrit", 199)
+	if !errors.Is(err, model.ErrAmountMismatch) {
+		t.Fatalf("%v", err)
 	}
 }
 
@@ -139,7 +148,7 @@ func TestConfirmPayment_AlreadyPaidIdempotent(t *testing.T) {
 		sub:         existing,
 	}
 	cache := &mockSubCache{}
-	got, err := New(store, cache, "", "sekrit", 30).ConfirmPayment(context.Background(), "p1", "ref", "sekrit")
+	got, err := New(store, cache, "", "sekrit", 30).ConfirmPayment(context.Background(), "p1", "ref", "sekrit", 0)
 	if err != nil || got.ID != "s1" || cache.sets != 1 {
 		t.Fatalf("%+v err=%v sets=%d", got, err, cache.sets)
 	}

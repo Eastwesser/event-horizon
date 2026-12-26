@@ -33,6 +33,8 @@ message ConfirmPaymentRequest {
   string payment_id = 1;
   string provider_ref = 2;
   string webhook_secret = 3;
+  // Provider-reported amount in RUB; must match payments.amount_rub when set (>0).
+  int32 amount_rub = 4;
 }
 
 message ConfirmPaymentResponse {

@@ -26,6 +26,8 @@ type Board = number[][];
 
 const SIZE = 4;
 const SWIPE_MIN_PX = 28;
+/** Matches game service minRankedScore for twenty48 — blocks junk LB rows. */
+const TWENTY48_MIN_RANKED_SCORE = 400;
 
 function tileClass(v: number): string {
   if (v <= 0) return 't48-tile';
@@ -273,6 +275,13 @@ export function Twenty48Game() {
   };
 
   const submit = async () => {
+    if (!runBoosted && score < TWENTY48_MIN_RANKED_SCORE) {
+      setNotif({
+        message: `Счёт ${score} слишком низкий для лидерборда (мин. ${TWENTY48_MIN_RANKED_SCORE})`,
+        type: 'error',
+      });
+      return;
+    }
     setSaving(true);
     try {
       const body: Record<string, unknown> = {

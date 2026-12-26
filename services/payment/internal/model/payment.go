@@ -9,8 +9,9 @@ var (
 	ErrNotFound      = errors.New("not found")
 	ErrInvalidInput  = errors.New("invalid input")
 	ErrAlreadyPaid   = errors.New("payment already completed")
-	ErrUnauthorized  = errors.New("webhook unauthorized")
-	ErrInvalidStatus = errors.New("invalid payment status")
+	ErrUnauthorized    = errors.New("webhook unauthorized")
+	ErrInvalidStatus   = errors.New("invalid payment status")
+	ErrAmountMismatch  = errors.New("webhook amount does not match payment")
 )
 
 const (

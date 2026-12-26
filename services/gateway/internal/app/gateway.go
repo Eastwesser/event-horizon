@@ -1525,6 +1525,8 @@ func runGateway() {
 			ProviderRef     string `json:"provider_ref"`
 			WebhookSecret   string `json:"webhook_secret"`
 			WebhookSecretCW string `json:"webhookSecret"`
+			AmountRub       int32  `json:"amount_rub"`
+			AmountRubCW     int32  `json:"amountRub"`
 		}
 		if err := json.Unmarshal(raw, &req); err != nil || req.PaymentID == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "payment_id is required"})
@@ -1547,11 +1549,16 @@ func runGateway() {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 			return
 		}
+		amountRub := req.AmountRub
+		if amountRub == 0 {
+			amountRub = req.AmountRubCW
+		}
 		out, err := throughBreaker(paymentCB, c, func() (any, error) {
 			return paymentClient.ConfirmPayment(c.Request.Context(), &paymentPb.ConfirmPaymentRequest{
 				PaymentId:     req.PaymentID,
 				ProviderRef:   req.ProviderRef,
 				WebhookSecret: webhookSecret,
+				AmountRub:     amountRub,
 			})
 		})
 		if err == circuit.ErrOpen {
