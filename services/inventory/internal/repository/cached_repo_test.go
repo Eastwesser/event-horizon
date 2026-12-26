@@ -20,8 +20,8 @@ func (s *stubRepo) GetItem(_ context.Context, id string) (*model.Item, error) {
 	}
 	return nil, context.Canceled
 }
-func (s *stubRepo) UpdateItem(context.Context, *model.Item) error   { return nil }
-func (s *stubRepo) DeleteItem(context.Context, string) error        { return nil }
+func (s *stubRepo) UpdateItem(context.Context, *model.Item) error { return nil }
+func (s *stubRepo) DeleteItem(context.Context, string) error      { return nil }
 func (s *stubRepo) SearchItems(context.Context, map[string]interface{}, int, int) ([]*model.Item, int64, error) {
 	return nil, 0, nil
 }
@@ -55,7 +55,10 @@ func TestCachedRepository_implementsInterface(t *testing.T) {
 	var _ repository.InventoryRepository = repository.NewCachedRepository(base, nil)
 }
 
-// GetItemIncludingDeleted — заглушка для теста (возвращает ошибку).
-func (s *stubRepo) GetItemIncludingDeleted(ctx context.Context, id string) (*model.Item, error) {
+// GetItemIncludingDeleted returns the stub item even when it is soft-deleted.
+func (s *stubRepo) GetItemIncludingDeleted(_ context.Context, id string) (*model.Item, error) {
+	if s.item != nil && s.item.ID == id {
+		return s.item, nil
+	}
 	return nil, model.ErrItemNotFound
 }

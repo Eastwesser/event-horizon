@@ -10,20 +10,20 @@ import (
 )
 
 type memRepo struct {
-	items          map[string]*model.Item
-	lastFilters    map[string]interface{}
-	lastLimit      int
-	lastOffset     int
-	reserveCalls   int
-	releaseCalls   int
-	softDeleteIDs  []string
-	restoreIDs     []string
-	bulkCalls      int
-	searchErr      error
-	reserveErr     error
-	releaseErr     error
-	softErr        error
-	restoreErr     error
+	items         map[string]*model.Item
+	lastFilters   map[string]interface{}
+	lastLimit     int
+	lastOffset    int
+	reserveCalls  int
+	releaseCalls  int
+	softDeleteIDs []string
+	restoreIDs    []string
+	bulkCalls     int
+	searchErr     error
+	reserveErr    error
+	releaseErr    error
+	softErr       error
+	restoreErr    error
 }
 
 func (m *memRepo) CreateItem(_ context.Context, item *model.Item) error {
@@ -200,6 +200,34 @@ func TestGetItem_Success(t *testing.T) {
 	got, err := svc.GetItem(context.Background(), "i1")
 	if err != nil || got.Name != "n" {
 		t.Fatalf("got %+v err=%v", got, err)
+	}
+}
+
+func TestGetItemIncludingDeleted_RequiresID(t *testing.T) {
+	svc := NewInventoryService(&memRepo{}, nil, nil)
+	_, err := svc.GetItemIncludingDeleted(context.Background(), "")
+	if err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestGetItemIncludingDeleted_ReturnsSoftDeleted(t *testing.T) {
+	deletedAt := time.Now().UTC()
+	repo := &memRepo{items: map[string]*model.Item{
+		"gone": {ID: "gone", Name: "retired", DeletedAt: &deletedAt},
+	}}
+	svc := NewInventoryService(repo, nil, nil)
+	got, err := svc.GetItemIncludingDeleted(context.Background(), "gone")
+	if err != nil || got == nil || got.ID != "gone" || got.DeletedAt == nil {
+		t.Fatalf("got %+v err=%v", got, err)
+	}
+}
+
+func TestGetItemIncludingDeleted_NotFound(t *testing.T) {
+	svc := NewInventoryService(&memRepo{items: map[string]*model.Item{}}, nil, nil)
+	_, err := svc.GetItemIncludingDeleted(context.Background(), "missing")
+	if err == nil {
+		t.Fatal("expected not found")
 	}
 }
 
