@@ -2,11 +2,10 @@ package service
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/nats-io/nats.go"
 
 	"github.com/Eastwesser/event-horizon/contracts/events"
@@ -48,7 +47,7 @@ func (s *FulfillmentService) HandlePurchasePaid(ctx context.Context, msg kafka.M
 	}
 	metrics.ObserveAssembly(time.Since(start).Seconds())
 	out := events.PurchaseFulfilled{
-		EventUUID:    newUUID(),
+		EventUUID:    uuid.NewString(),
 		PurchaseUUID: paid.PurchaseUUID,
 		UserUUID:     paid.UserUUID,
 		ItemUUID:     paid.ItemUUID,
@@ -74,10 +73,4 @@ func (s *FulfillmentService) HandlePurchasePaid(ctx context.Context, msg kafka.M
 	metrics.PurchasesFulfilledTotal.Inc()
 	s.log.Info("purchase fulfilled published", "purchase", out.PurchaseUUID)
 	return nil
-}
-
-func newUUID() string {
-	b := make([]byte, 16)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
 }
