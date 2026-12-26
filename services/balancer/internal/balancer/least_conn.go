@@ -21,8 +21,9 @@ type Backend struct {
 // LeastConnBalancer picks the healthy backend with the fewest active connections.
 // The backends slice is fixed after NewLeastConnBalancer; only per-backend fields change.
 type LeastConnBalancer struct {
-	backends []*Backend
-	log      *slog.Logger
+	backends         []*Backend
+	log              *slog.Logger
+	totalActiveConns int32 // sum of backend ActiveConns; kept in sync on acquire/release
 }
 
 func NewLeastConnBalancer(urls []string, log *slog.Logger) *LeastConnBalancer {
@@ -109,12 +110,24 @@ func (lb *LeastConnBalancer) getLeastConnBackendExcluding(skip map[*Backend]stru
 	return candidates[rand.IntN(len(candidates))]
 }
 
-func (lb *LeastConnBalancer) getTotalActiveConns() int32 {
-	var total int32
-	for _, b := range lb.backends {
-		total += atomic.LoadInt32(&b.ActiveConns)
-	}
-	return total
+// acquireConn increments per-backend and aggregate counters and refreshes Prometheus gauges.
+func (lb *LeastConnBalancer) acquireConn(backend *Backend) int32 {
+	perBackend := atomic.AddInt32(&backend.ActiveConns, 1)
+	total := atomic.AddInt32(&lb.totalActiveConns, 1)
+	host := backend.URL.Host
+	metrics.BackendActiveConnections.WithLabelValues(host).Set(float64(perBackend))
+	metrics.ActiveConnections.Set(float64(total))
+	return perBackend
+}
+
+// releaseConn decrements counters and refreshes gauges (called from defer on each request).
+func (lb *LeastConnBalancer) releaseConn(backend *Backend) int32 {
+	perBackend := atomic.AddInt32(&backend.ActiveConns, -1)
+	total := atomic.AddInt32(&lb.totalActiveConns, -1)
+	host := backend.URL.Host
+	metrics.BackendActiveConnections.WithLabelValues(host).Set(float64(perBackend))
+	metrics.ActiveConnections.Set(float64(total))
+	return perBackend
 }
 
 // HealthyBackends returns how many backends are currently healthy (for /ready).
@@ -139,16 +152,12 @@ func (lb *LeastConnBalancer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	atomic.AddInt32(&backend.ActiveConns, 1)
-	metrics.BackendActiveConnections.WithLabelValues(backend.URL.Host).Set(float64(atomic.LoadInt32(&backend.ActiveConns)))
-	metrics.ActiveConnections.Set(float64(lb.getTotalActiveConns()))
+	active := lb.acquireConn(backend)
 	defer func() {
-		n := atomic.AddInt32(&backend.ActiveConns, -1)
-		metrics.BackendActiveConnections.WithLabelValues(backend.URL.Host).Set(float64(n))
-		metrics.ActiveConnections.Set(float64(lb.getTotalActiveConns()))
+		lb.releaseConn(backend)
 	}()
 
-	lb.log.Debug("proxying", "backend", backend.URL.Host, "method", r.Method, "path", r.URL.Path, "active", atomic.LoadInt32(&backend.ActiveConns))
+	lb.log.Debug("proxying", "backend", backend.URL.Host, "method", r.Method, "path", r.URL.Path, "active", active)
 
 	// Response header (debug): which backend served the request.
 	w.Header().Set("X-Balancer-Backend", backend.URL.Host)

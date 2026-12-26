@@ -98,6 +98,40 @@ func TestGetLeastConnBackend_Jitter(t *testing.T) {
 	}
 }
 
+func sumBackendActiveConns(lb *LeastConnBalancer) int32 {
+	var total int32
+	for _, b := range lb.backends {
+		total += atomic.LoadInt32(&b.ActiveConns)
+	}
+	return total
+}
+
+func TestTotalActiveConnsTracked(t *testing.T) {
+	lb := NewLeastConnBalancer([]string{
+		"http://gw-a:8080",
+		"http://gw-b:8080",
+	}, testLogger())
+
+	lb.acquireConn(lb.backends[0])
+	lb.acquireConn(lb.backends[0])
+	lb.acquireConn(lb.backends[1])
+
+	if got := atomic.LoadInt32(&lb.totalActiveConns); got != 3 {
+		t.Fatalf("totalActiveConns=%d want 3", got)
+	}
+	if got := sumBackendActiveConns(lb); got != 3 {
+		t.Fatalf("sum backends=%d want 3", got)
+	}
+
+	lb.releaseConn(lb.backends[0])
+	if got := atomic.LoadInt32(&lb.totalActiveConns); got != 2 {
+		t.Fatalf("totalActiveConns after release=%d want 2", got)
+	}
+	if got := sumBackendActiveConns(lb); got != 2 {
+		t.Fatalf("sum backends after release=%d want 2", got)
+	}
+}
+
 func TestHealthyBackends(t *testing.T) {
 	lb := NewLeastConnBalancer([]string{
 		"http://gw-1:8080",
