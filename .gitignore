@@ -64,6 +64,7 @@ vendor/
 # Local Cursor / agent tooling
 .cursor/
 .agents/
+.claude/
 skills-lock.json
 
 # Gateway local uploads (inventory images)
