@@ -8,7 +8,7 @@ import (
 
 func TestBuildParamURL_InjectionStaysInParamsNotSQL(t *testing.T) {
 	evil := `'; DROP TABLE analytics_events; --`
-	sql := `INSERT INTO eventhorizon.analytics_events (event_time, user_id, event_type, payload)
+	sql := `INSERT INTO analytics_events (event_time, user_id, event_type, payload)
 		VALUES ({event_time:String}, {user_id:String}, {event_type:String}, {payload:String})`
 	params := map[string]string{
 		"event_time": "2026-08-13 12:00:00",

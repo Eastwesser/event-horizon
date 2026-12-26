@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,27 +27,29 @@ func NewPostgresRepo(db *sql.DB) *PostgresRepo {
 
 // ---------------------- Вспомогательные функции ----------------------
 
+func pgArg(n int) string { return "$" + strconv.Itoa(n) }
+
 // toPostgresFilter turns a fixed set of filter keys into placeholders.
-// Column names are written here, never taken from the request. Values go in args.
+// Column names are string literals only; never taken from the request. Values go in args.
 func toPostgresFilter(filters map[string]interface{}) ([]string, []interface{}, int) {
 	var conditions []string
 	var args []interface{}
 	argCount := 1
 
 	if authorID, ok := filters["author_id"].(string); ok && authorID != "" {
-		conditions = append(conditions, fmt.Sprintf("author_id = $%d", argCount))
+		conditions = append(conditions, "author_id = "+pgArg(argCount))
 		args = append(args, authorID)
 		argCount++
 	}
 
 	if id, ok := filters["id"].(string); ok && id != "" {
-		conditions = append(conditions, fmt.Sprintf("id = $%d", argCount))
+		conditions = append(conditions, "id = "+pgArg(argCount))
 		args = append(args, id)
 		argCount++
 	}
 
 	if itemType, ok := filters["type"].(string); ok && itemType != "" {
-		conditions = append(conditions, fmt.Sprintf("type = $%d", argCount))
+		conditions = append(conditions, "type = "+pgArg(argCount))
 		args = append(args, itemType)
 		argCount++
 	}
@@ -54,20 +57,20 @@ func toPostgresFilter(filters map[string]interface{}) ([]string, []interface{}, 
 	if types, ok := filters["types"].([]string); ok && len(types) > 0 {
 		placeholders := make([]string, len(types))
 		for i := range types {
-			placeholders[i] = fmt.Sprintf("$%d", argCount)
+			placeholders[i] = pgArg(argCount)
 			args = append(args, types[i])
 			argCount++
 		}
-		conditions = append(conditions, fmt.Sprintf("type IN (%s)", strings.Join(placeholders, ", ")))
+		conditions = append(conditions, "type IN ("+strings.Join(placeholders, ", ")+")")
 	}
 
 	if priceMin, ok := filters["price_min"].(float64); ok && priceMin > 0 {
-		conditions = append(conditions, fmt.Sprintf("price >= $%d", argCount))
+		conditions = append(conditions, "price >= "+pgArg(argCount))
 		args = append(args, priceMin)
 		argCount++
 	}
 	if priceMax, ok := filters["price_max"].(float64); ok && priceMax > 0 {
-		conditions = append(conditions, fmt.Sprintf("price <= $%d", argCount))
+		conditions = append(conditions, "price <= "+pgArg(argCount))
 		args = append(args, priceMax)
 		argCount++
 	}
@@ -75,14 +78,15 @@ func toPostgresFilter(filters map[string]interface{}) ([]string, []interface{}, 
 	if attrs, ok := filters["attributes"].(map[string]interface{}); ok && len(attrs) > 0 {
 		attrsJSON, err := json.Marshal(attrs)
 		if err == nil {
-			conditions = append(conditions, fmt.Sprintf("attributes @> $%d", argCount))
+			conditions = append(conditions, "attributes @> "+pgArg(argCount))
 			args = append(args, string(attrsJSON))
 			argCount++
 		}
 	}
 
 	if query, ok := filters["query"].(string); ok && query != "" {
-		conditions = append(conditions, fmt.Sprintf("(name ILIKE $%d OR description ILIKE $%d)", argCount, argCount))
+		p := pgArg(argCount)
+		conditions = append(conditions, "(name ILIKE "+p+" OR description ILIKE "+p+")")
 		searchTerm := "%" + query + "%"
 		args = append(args, searchTerm)
 		argCount++

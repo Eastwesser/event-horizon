@@ -43,14 +43,22 @@ func (c *Client) Ping(ctx context.Context) error {
 	return err
 }
 
-func (c *Client) EnsureSchema(ctx context.Context) error {
+func (c *Client) validateDBName() error {
 	if !identifierOK.MatchString(c.db) {
 		return fmt.Errorf("invalid clickhouse database name %q", c.db)
 	}
-	if _, err := c.execDB(ctx, "default", fmt.Sprintf(`CREATE DATABASE IF NOT EXISTS %s`, c.db), nil); err != nil {
+	return nil
+}
+
+func (c *Client) EnsureSchema(ctx context.Context) error {
+	if err := c.validateDBName(); err != nil {
 		return err
 	}
-	ddl := fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s.analytics_events (
+	// ClickHouse has no bind param for CREATE DATABASE identifiers; name is config-only and regex-checked.
+	if _, err := c.execDB(ctx, "default", "CREATE DATABASE IF NOT EXISTS "+c.db, nil); err != nil {
+		return err
+	}
+	ddl := `CREATE TABLE IF NOT EXISTS analytics_events (
 			event_time DateTime,
 			event_date Date DEFAULT toDate(event_time),
 			user_id String,
@@ -58,8 +66,8 @@ func (c *Client) EnsureSchema(ctx context.Context) error {
 			payload String
 		) ENGINE = MergeTree()
 		PARTITION BY toYYYYMM(event_date)
-		ORDER BY (event_date, event_type, user_id, event_time)`, c.db)
-	_, err := c.Exec(ctx, ddl, nil)
+		ORDER BY (event_date, event_type, user_id, event_time)`
+	_, err := c.execDB(ctx, c.db, ddl, nil)
 	return err
 }
 
@@ -70,11 +78,11 @@ func (c *Client) InsertEvent(ctx context.Context, userID, eventType, payload str
 	if payload == "" {
 		payload = "{}"
 	}
-	if !identifierOK.MatchString(c.db) {
-		return fmt.Errorf("invalid clickhouse database name %q", c.db)
+	if err := c.validateDBName(); err != nil {
+		return err
 	}
-	sql := fmt.Sprintf(`INSERT INTO %s.analytics_events (event_time, user_id, event_type, payload)
-		VALUES ({event_time:String}, {user_id:String}, {event_type:String}, {payload:String})`, c.db)
+	sql := `INSERT INTO analytics_events (event_time, user_id, event_type, payload)
+		VALUES ({event_time:String}, {user_id:String}, {event_type:String}, {payload:String})`
 	params := map[string]string{
 		"event_time": at.UTC().Format("2006-01-02 15:04:05"),
 		"user_id":    userID,

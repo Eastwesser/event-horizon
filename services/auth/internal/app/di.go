@@ -121,6 +121,10 @@ func (a *App) initPostgres(ctx context.Context) error {
 		return fmt.Errorf("migrations: %w", err)
 	}
 
+	if _, err := dbpool.Exec(ctx, `SELECT pg_prewarm('users')`); err != nil {
+		a.log.Warn("pg_prewarm failed (non-fatal)", "table", "users", "err", err)
+	}
+
 	a.di.dbpool = dbpool
 	a.closer.AddNamed("postgres pool", func(context.Context) error {
 		dbpool.Close()
