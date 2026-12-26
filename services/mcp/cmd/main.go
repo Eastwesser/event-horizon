@@ -70,7 +70,7 @@ func main() {
 		}
 		streams, err := natsClient.ListStreams(ctx)
 		if err != nil {
-			return mcp.NewToolResultError(err.Error()), nil
+			return toolFail("nats_list_streams failed", err), nil
 		}
 		return mcp.NewToolResultText(natsx.JSON(streams)), nil
 	})
@@ -84,11 +84,11 @@ func main() {
 		}
 		stream, err := req.RequireString("stream")
 		if err != nil {
-			return mcp.NewToolResultError(err.Error()), nil
+			return toolFail("invalid arguments", err), nil
 		}
 		cons, err := natsClient.ListConsumers(ctx, stream)
 		if err != nil {
-			return mcp.NewToolResultError(err.Error()), nil
+			return toolFail("nats_list_consumers failed", err), nil
 		}
 		return mcp.NewToolResultText(natsx.JSON(cons)), nil
 	})
@@ -103,7 +103,7 @@ func main() {
 		}
 		sql, err := req.RequireString("sql")
 		if err != nil {
-			return mcp.NewToolResultError(err.Error()), nil
+			return toolFail("invalid arguments", err), nil
 		}
 		limit := 100
 		if args := req.GetArguments(); args != nil {
@@ -113,7 +113,7 @@ func main() {
 		}
 		out, err := pg.Query(ctx, sql, limit)
 		if err != nil {
-			return mcp.NewToolResultError(err.Error()), nil
+			return toolFail("postgres_query failed", err), nil
 		}
 		return mcp.NewToolResultText(out), nil
 	})
@@ -127,11 +127,11 @@ func main() {
 		}
 		key, err := req.RequireString("key")
 		if err != nil {
-			return mcp.NewToolResultError(err.Error()), nil
+			return toolFail("invalid arguments", err), nil
 		}
 		val, err := rdb.Get(ctx, key)
 		if err != nil {
-			return mcp.NewToolResultError(err.Error()), nil
+			return toolFail("redis_get failed", err), nil
 		}
 		return mcp.NewToolResultText(val), nil
 	})
@@ -156,7 +156,7 @@ func main() {
 		}
 		keys, err := rdb.Keys(ctx, pattern, limit)
 		if err != nil {
-			return mcp.NewToolResultError(err.Error()), nil
+			return toolFail("redis_keys failed", err), nil
 		}
 		b, _ := json.MarshalIndent(keys, "", "  ")
 		return mcp.NewToolResultText(string(b)), nil
@@ -172,7 +172,7 @@ func main() {
 		}
 		q, err := req.RequireString("query")
 		if err != nil {
-			return mcp.NewToolResultError(err.Error()), nil
+			return toolFail("invalid arguments", err), nil
 		}
 		k := 5
 		if args := req.GetArguments(); args != nil {
@@ -189,6 +189,13 @@ func main() {
 		fmt.Fprintf(os.Stderr, "mcp server error: %v\n", err)
 		os.Exit(1)
 	}
+}
+
+// toolFail logs the real error and returns a generic client message so DSNs,
+// SQL text, and driver internals never leave the MCP process.
+func toolFail(public string, err error) *mcp.CallToolResult {
+	log.Printf("mcp: %v", err)
+	return mcp.NewToolResultError(public)
 }
 
 func resolvePrydwen(configured string) string {
