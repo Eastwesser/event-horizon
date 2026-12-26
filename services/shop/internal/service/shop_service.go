@@ -39,7 +39,6 @@ type ShopService interface {
 	AdminCancelPurchase(ctx context.Context, targetUserID, itemID string) (*CancelResult, error)
 	GetInventory(ctx context.Context, userID string) ([]repository.Item, error)
 	ListPurchasesByItemIDs(ctx context.Context, itemIDs []string, limit, offset int) ([]repository.PurchaseRecord, int64, int64, int64, error)
-	SetKafkaProducer(p kafka.Producer)
 }
 
 // ShopStore is the PostgreSQL port used by shopService.
@@ -77,7 +76,6 @@ type shopService struct {
 	js        nats.JetStreamContext
 	billing   billingPb.BillingServiceClient
 	payment   paymentPb.PaymentServiceClient
-	kafkaProd kafka.Producer // optional (noop if unset / KAFKA_BROKERS empty)
 }
 
 // New constructs the shop service. gRPC dial / NATS inventory sync live in app wiring.
@@ -134,7 +132,7 @@ func (s *shopService) applyOwnedFlags(ctx context.Context, userID string, items 
 	}
 
 	/*
-		Почему это работает: теперь, если ids пустой (у юзера нет покупок), 
+		Почему это работает: теперь, если ids пустой (у юзера нет покупок),
 		Owned всё равно сбросится в false. Кэш в Redis не будет влиять.
 	*/
 	// ids, err := s.pgRepo.ListOwnedItemIDs(ctx, userID)
@@ -416,12 +414,12 @@ func canCancelInventoryItem(item repository.Item, now time.Time) bool {
 
 // checkAdminAccess checks if the caller has the admin role.
 func checkAdminAccess(ctx context.Context) bool {
-    md, ok := metadata.FromIncomingContext(ctx)
-    if !ok {
-        return false
-    }
-    roles := md.Get("x-user-role")
-    return len(roles) > 0 && roles[0] == "admin"
+	md, ok := metadata.FromIncomingContext(ctx)
+	if !ok {
+		return false
+	}
+	roles := md.Get("x-user-role")
+	return len(roles) > 0 && roles[0] == "admin"
 }
 func (s *shopService) CancelPurchase(ctx context.Context, userID, itemID string) (*CancelResult, error) {
 	return s.cancelPurchaseInternal(ctx, userID, itemID, false)
@@ -487,6 +485,7 @@ func (s *shopService) cancelPurchaseInternal(ctx context.Context, userID, itemID
 // Without an active subscription the purchase stops before any tickets are spent.
 func (s *shopService) checkMerchAllowed(ctx context.Context, userID string) error {
 	if s.payment == nil {
+		metrics.MerchGateDisabled.Set(1)
 		return fmt.Errorf("merch purchases require payment service")
 	}
 	gate, err := s.payment.CanPurchaseMerch(ctx, &paymentPb.CanPurchaseMerchRequest{UserId: userID})
@@ -501,11 +500,6 @@ func (s *shopService) checkMerchAllowed(ctx context.Context, userID string) erro
 
 func (s *shopService) ListPurchasesByItemIDs(ctx context.Context, itemIDs []string, limit, offset int) ([]repository.PurchaseRecord, int64, int64, int64, error) {
 	return s.pgRepo.ListPurchasesByItemIDs(ctx, itemIDs, limit, offset)
-}
-
-// SetKafkaProducer attaches an optional Kafka producer for PurchasePaid events (Week 5).
-func (s *shopService) SetKafkaProducer(p kafka.Producer) {
-	s.kafkaProd = p
 }
 
 func newEventID() string {

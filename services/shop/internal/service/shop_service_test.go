@@ -451,14 +451,6 @@ func TestGetInventory_ComputesCanCancel(t *testing.T) {
 	}
 }
 
-func TestSetKafkaProducer(t *testing.T) {
-	s := &shopService{}
-	s.SetKafkaProducer(nil)
-	if s.kafkaProd != nil {
-		t.Fatal("expected nil producer")
-	}
-}
-
 // ListOwnedItemIDsByItemIDs — batch owned flags (P1 10.11.2026).
 // Returns the subset of itemIDs that the user owns.
 func (m *mockShopStore) ListOwnedItemIDsByItemIDs(_ context.Context, _ string, itemIDs []string) ([]string, error) {

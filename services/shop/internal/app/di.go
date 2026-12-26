@@ -49,7 +49,6 @@ type diContainer struct {
 	billing   billingPb.BillingServiceClient
 	svc       service.ShopService
 	api       pb.ShopServiceServer
-	kafkaProd kafka.Producer
 }
 
 func newDiContainer(cfg config.ConfigProvider) *diContainer {
@@ -64,7 +63,6 @@ func (a *App) init(ctx context.Context) error {
 		a.initPostgres,
 		a.initRedis,
 		a.initNATS,
-		a.initKafka,
 		a.initDomain,
 		a.initOutbox,
 		a.initGRPC,
@@ -179,16 +177,6 @@ func (a *App) initNATS(_ context.Context) error {
 	return nil
 }
 
-func (a *App) initKafka(_ context.Context) error {
-	cfg := kafka.LoadConfig()
-	a.di.kafkaProd = kafka.NewProducer(cfg, kafka.TopicPurchasePaid, a.log)
-	a.closer.AddNamed("kafka producer", func(context.Context) error {
-		return a.di.kafkaProd.Close()
-	})
-	a.log.Info("kafka producer ready", "enabled", cfg.Enabled, "topic", kafka.TopicPurchasePaid)
-	return nil
-}
-
 func (a *App) initDomain(_ context.Context) error {
 	a.di.pgRepo = repository.NewPostgresShopRepo(a.di.db)
 
@@ -205,17 +193,20 @@ func (a *App) initDomain(_ context.Context) error {
 		pconn, perr := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 		if perr != nil {
 			a.log.Warn("payment dial failed (merch gate degraded)", "err", perr)
+			metrics.MerchGateDisabled.Set(1)
 		} else {
 			a.closer.AddNamed("payment grpc", func(context.Context) error { return pconn.Close() })
 			paymentClient = paymentPb.NewPaymentServiceClient(pconn)
+			metrics.MerchGateDisabled.Set(0)
 		}
+	} else {
+		metrics.MerchGateDisabled.Set(1)
 	}
 
 	subscribeInventorySync(a.di.js, a.di.pgRepo, a.log)
 	subscribePurchaseFulfilled(a.di.js, a.di.pgRepo, a.log)
 
 	a.di.svc = service.New(a.di.pgRepo, a.di.redisRepo, a.di.js, billingClient, paymentClient)
-	a.di.svc.SetKafkaProducer(a.di.kafkaProd)
 	a.di.api = handler.NewShopHandler(a.di.svc)
 	return nil
 }

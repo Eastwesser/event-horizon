@@ -31,6 +31,12 @@ var (
 			Help: "Shop could not refund tickets immediately after a failed purchase; outbox will retry",
 		},
 	)
+	MerchGateDisabled = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "merch_gate_disabled",
+			Help: "1 if Shop cannot reach Payment and merch purchases are blocked, 0 if the merch gate is active",
+		},
+	)
 	AssemblyDurationSeconds = promauto.NewHistogram(
 		prometheus.HistogramOpts{
 			Name:    "assembly_duration_seconds",
