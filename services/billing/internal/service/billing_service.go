@@ -28,9 +28,9 @@ type BillingStore interface {
 	BatchInsertTransactions(ctx context.Context, transactions []repository.Transaction) error
 }
 
-// BillingCache is the Redis port (GetBalance returns -1 on miss).
+// BillingCache is the Redis port. GetBalance reports a miss with ok=false.
 type BillingCache interface {
-	GetBalance(ctx context.Context, userID string, currency repository.CurrencyType) (int, error)
+	GetBalance(ctx context.Context, userID string, currency repository.CurrencyType) (int, bool, error)
 	SetBalance(ctx context.Context, userID string, currency repository.CurrencyType, balance int, ttl time.Duration) error
 	DeleteBalance(ctx context.Context, userID string, currency repository.CurrencyType) error
 }
@@ -48,11 +48,11 @@ func NewBillingService(pgRepo BillingStore, redisRepo BillingCache) BillingServi
 }
 
 func (s *billingService) GetBalance(ctx context.Context, userID string, currency repository.CurrencyType) (int, error) {
-	cached, err := s.redisRepo.GetBalance(ctx, userID, currency)
+	cached, ok, err := s.redisRepo.GetBalance(ctx, userID, currency)
 	if err != nil && err != redis.Nil {
 		log.Printf("Redis get error: %v", err)
 	}
-	if cached >= 0 {
+	if ok {
 		return cached, nil
 	}
 

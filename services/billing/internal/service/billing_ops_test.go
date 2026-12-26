@@ -11,17 +11,17 @@ import (
 )
 
 type mockBillingStore struct {
-	balance     int
-	addBal      int
-	spendBal    int
-	txs         []repository.Transaction
-	txTotal     int
-	lastLimit   int
-	addCalls    int
-	spendCalls  int
-	deleted     bool
-	err         error
-	spendErr    error
+	balance    int
+	addBal     int
+	spendBal   int
+	txs        []repository.Transaction
+	txTotal    int
+	lastLimit  int
+	addCalls   int
+	spendCalls int
+	deleted    bool
+	err        error
+	spendErr   error
 }
 
 func (m *mockBillingStore) GetBalance(context.Context, string, repository.CurrencyType) (int, error) {
@@ -51,13 +51,20 @@ func (m *mockBillingStore) BatchInsertTransactions(context.Context, []repository
 
 type mockBillingCache struct {
 	cached   int
+	hit      bool
 	cacheErr error
 	setCalls int
 	delCalls int
 }
 
-func (m *mockBillingCache) GetBalance(context.Context, string, repository.CurrencyType) (int, error) {
-	return m.cached, m.cacheErr
+func (m *mockBillingCache) GetBalance(context.Context, string, repository.CurrencyType) (int, bool, error) {
+	if m.cacheErr != nil {
+		return 0, false, m.cacheErr
+	}
+	if m.hit {
+		return m.cached, true, nil
+	}
+	return 0, false, nil
 }
 func (m *mockBillingCache) SetBalance(context.Context, string, repository.CurrencyType, int, time.Duration) error {
 	m.setCalls++
@@ -70,7 +77,7 @@ func (m *mockBillingCache) DeleteBalance(context.Context, string, repository.Cur
 
 func TestGetBalance_CacheHit(t *testing.T) {
 	pg := &mockBillingStore{balance: 999}
-	cache := &mockBillingCache{cached: 42}
+	cache := &mockBillingCache{cached: 42, hit: true}
 	bal, err := NewBillingService(pg, cache).GetBalance(context.Background(), "u1", repository.Tickets)
 	if err != nil || bal != 42 || cache.setCalls != 0 {
 		t.Fatalf("bal=%d err=%v sets=%d", bal, err, cache.setCalls)
@@ -79,7 +86,7 @@ func TestGetBalance_CacheHit(t *testing.T) {
 
 func TestGetBalance_CacheMissLoadsPG(t *testing.T) {
 	pg := &mockBillingStore{balance: 77}
-	cache := &mockBillingCache{cached: -1}
+	cache := &mockBillingCache{}
 	bal, err := NewBillingService(pg, cache).GetBalance(context.Background(), "u1", repository.Lamps)
 	if err != nil || bal != 77 || cache.setCalls != 1 {
 		t.Fatalf("bal=%d err=%v sets=%d", bal, err, cache.setCalls)
@@ -88,7 +95,7 @@ func TestGetBalance_CacheMissLoadsPG(t *testing.T) {
 
 func TestAddCurrency_TicketsAndLamps(t *testing.T) {
 	pg := &mockBillingStore{addBal: 110}
-	cache := &mockBillingCache{cached: -1}
+	cache := &mockBillingCache{}
 	svc := NewBillingService(pg, cache)
 	bal, err := svc.AddCurrency(context.Background(), "u1", repository.Tickets, 10, "reward", "ref-1")
 	if err != nil || bal != 110 || pg.addCalls != 1 || cache.delCalls != 1 {
@@ -102,7 +109,7 @@ func TestAddCurrency_TicketsAndLamps(t *testing.T) {
 
 func TestSpendCurrency_CheckOnlyAndReal(t *testing.T) {
 	pg := &mockBillingStore{balance: 5, spendBal: 0}
-	cache := &mockBillingCache{cached: -1}
+	cache := &mockBillingCache{}
 	svc := NewBillingService(pg, cache)
 	_, err := svc.SpendCurrency(context.Background(), "u1", repository.Tickets, 10, "buy", "r", true)
 	if err == nil || !strings.Contains(err.Error(), "insufficient") {
@@ -121,7 +128,7 @@ func TestSpendCurrency_CheckOnlyAndReal(t *testing.T) {
 
 func TestSpendCurrency_RepoError(t *testing.T) {
 	pg := &mockBillingStore{spendErr: errors.New("db")}
-	_, err := NewBillingService(pg, &mockBillingCache{cached: -1}).
+	_, err := NewBillingService(pg, &mockBillingCache{}).
 		SpendCurrency(context.Background(), "u1", repository.Tickets, 1, "x", "r", false)
 	if err == nil {
 		t.Fatal("expected error")
@@ -130,7 +137,7 @@ func TestSpendCurrency_RepoError(t *testing.T) {
 
 func TestGetTransactionHistory_ClampsLimit(t *testing.T) {
 	pg := &mockBillingStore{txs: []repository.Transaction{{Amount: 1}}, txTotal: 1}
-	svc := NewBillingService(pg, &mockBillingCache{cached: -1})
+	svc := NewBillingService(pg, &mockBillingCache{})
 	_, _, err := svc.GetTransactionHistory(context.Background(), "u1", repository.Tickets, 0, 0)
 	if err != nil || pg.lastLimit != 20 {
 		t.Fatalf("limit=%d err=%v", pg.lastLimit, err)
