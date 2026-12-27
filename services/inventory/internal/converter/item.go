@@ -37,18 +37,23 @@ func ItemFromUpdateRequest(req *pb.UpdateItemRequest) *model.Item {
 	if req.Attributes != nil {
 		attrs = req.Attributes.AsMap()
 	}
-	return &model.Item{
+	item := &model.Item{
 		ID:          req.Id,
 		AuthorID:    req.AuthorId,
 		Type:        req.Type,
 		Name:        req.Name,
 		Description: req.Description,
-		Price:       req.Price,
-		Stock:       int(req.Stock),
 		Attributes:  attrs,
 		Images:      req.Images,
 		Version:     int(req.Version),
 	}
+	if req.Price != nil {
+		item.Price = *req.Price
+	}
+	if req.Stock != nil {
+		item.Stock = int(*req.Stock)
+	}
+	return item
 }
 
 func ItemToProto(item *model.Item) (*pb.Item, error) {

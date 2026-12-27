@@ -59,8 +59,8 @@ message UpdateItemRequest {
     string type = 3 [(validate.rules).string = {max_len: 64}];
     string name = 4 [(validate.rules).string = {max_len: 200}];
     string description = 5 [(validate.rules).string = {max_len: 2000}];
-    double price = 6 [(validate.rules).double = {gte: 0}];
-    int32 stock = 7 [(validate.rules).int32 = {gte: 0}];
+    optional double price = 6 [(validate.rules).double = {gte: 0}];
+    optional int32 stock = 7 [(validate.rules).int32 = {gte: 0}];
     google.protobuf.Struct attributes = 8;
     repeated string images = 9 [(validate.rules).repeated = {max_items: 20}];
     int32 version = 10; // expected version; 0 = load current in service

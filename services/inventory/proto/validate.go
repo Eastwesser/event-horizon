@@ -41,10 +41,10 @@ func (m *UpdateItemRequest) Validate() error {
 	if m == nil || strings.TrimSpace(m.Id) == "" {
 		return fmt.Errorf("id is required")
 	}
-	if m.Price < 0 {
+	if m.Price != nil && *m.Price < 0 {
 		return fmt.Errorf("price must be >= 0")
 	}
-	if m.Stock < 0 {
+	if m.Stock != nil && *m.Stock < 0 {
 		return fmt.Errorf("stock must be >= 0")
 	}
 	return nil

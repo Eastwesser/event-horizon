@@ -136,15 +136,11 @@ func (h *GRPCHandler) UpdateItem(ctx context.Context, req *pb.UpdateItemRequest)
     if req.Description != "" {
         item.Description = req.Description
     }
-    // Price: proto3 int32/float64 default 0. We can't distinguish "not sent" from "sent 0".
-    // Accept only positive; 0 means "keep existing" (known limitation, BUG-2026-11-08-2).
-    if req.Price > 0 {
-        item.Price = req.Price
+    if req.Price != nil {
+        item.Price = *req.Price
     }
-    // Stock: same issue. 0 means "keep existing" (known limitation, BUG-2026-11-08-3).
-    // NOTE: this also means "set stock to 0" is impossible via PATCH. Accept for now.
-    if req.Stock > 0 {
-        item.Stock = int(req.Stock)
+    if req.Stock != nil {
+        item.Stock = int(*req.Stock)
     }
     // BUG-08-6: Images=[] не должен затирать существующие
 	if req.Images != nil && len(req.Images) > 0 {

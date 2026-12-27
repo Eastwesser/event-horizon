@@ -27,10 +27,12 @@ func TestItemRoundTrip(t *testing.T) {
 }
 
 func TestItemFromUpdateRequest_Version(t *testing.T) {
+	price := 1.0
+	stock := int32(2)
 	item := ItemFromUpdateRequest(&pb.UpdateItemRequest{
-		Id: "x", Name: "n", Price: 1, Stock: 2, Version: 7,
+		Id: "x", Name: "n", Price: &price, Stock: &stock, Version: 7,
 	})
-	if item.Version != 7 || item.ID != "x" {
+	if item.Version != 7 || item.ID != "x" || item.Price != 1 || item.Stock != 2 {
 		t.Fatalf("%+v", item)
 	}
 }
