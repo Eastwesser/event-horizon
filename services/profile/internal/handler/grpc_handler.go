@@ -86,7 +86,30 @@ func (h *ProfileHandler) GetProfile(ctx context.Context, req *pb.GetProfileReque
 
 // 	return &pb.UpdateProfileResponse{Success: true, Message: "profile updated"}, nil
 // }
+func (h *ProfileHandler) UpdatePublicProfile(ctx context.Context, req *pb.UpdatePublicProfileRequest) (*pb.UpdateProfileResponse, error) {
+	if req.GetUserId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "user_id required")
+	}
+	existing, err := h.profileService.GetProfile(ctx, req.UserId)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	if existing == nil {
+		existing = &repository.UserProfile{UserID: req.UserId}
+	}
+	if req.Nickname != "" {
+		existing.Nickname = req.Nickname
+	}
+	if err := h.profileService.UpdateProfile(ctx, existing); err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	return &pb.UpdateProfileResponse{Success: true, Message: "profile updated"}, nil
+}
+
 func (h *ProfileHandler) UpdateProfile(ctx context.Context, req *pb.UpdateProfileRequest) (*pb.UpdateProfileResponse, error) {
+	if req.TotalScore != nil || len(req.BestScores) > 0 {
+		return nil, status.Error(codes.InvalidArgument, "score fields are internal-only; use UpdatePublicProfile for nickname")
+	}
 	// Сначала достаем текущий профиль
 	existing, err := h.profileService.GetProfile(ctx, req.UserId)
 	if err != nil {
@@ -100,13 +123,6 @@ func (h *ProfileHandler) UpdateProfile(ctx context.Context, req *pb.UpdateProfil
 	if req.Nickname != "" {
 		existing.Nickname = req.Nickname
 	}
-	if req.BestScores != nil {
-		existing.BestScores = req.BestScores
-	}
-	if req.TotalScore != nil {
-		existing.TotalScore = *req.TotalScore
-	}
-
 	if err := h.profileService.UpdateProfile(ctx, existing); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}

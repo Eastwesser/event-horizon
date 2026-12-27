@@ -8,7 +8,10 @@ import "validate/validate.proto";
 
 service ProfileService {
     rpc GetProfile(GetProfileRequest) returns (GetProfileResponse);
+    // Internal / pipeline: may include best_scores and total_score.
     rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse);
+    // External clients: nickname only (no score fields).
+    rpc UpdatePublicProfile(UpdatePublicProfileRequest) returns (UpdateProfileResponse);
 }
 
 message GetProfileRequest {
@@ -39,6 +42,11 @@ message UpdateProfileRequest {
     string nickname = 2 [(validate.rules).string = {max_len: 64}];
     optional int32 total_score = 3;
     map<string, int32> best_scores = 4;
+}
+
+message UpdatePublicProfileRequest {
+    string user_id = 1 [(validate.rules).string = {min_len: 1, max_len: 64}];
+    string nickname = 2 [(validate.rules).string = {max_len: 64}];
 }
 
 message UpdateProfileResponse {

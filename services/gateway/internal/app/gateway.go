@@ -2807,6 +2807,15 @@ func runGateway() {
 			return
 		}
 
+		if _, profErr := throughBreaker(profileCB, c, func() (any, error) {
+			return profileClient.UpdatePublicProfile(c.Request.Context(), &profilePb.UpdatePublicProfileRequest{
+				UserId:   userID,
+				Nickname: req.Nickname,
+			})
+		}); profErr != nil && profErr != circuit.ErrOpen {
+			log.Printf("⚠️ profile UpdatePublicProfile after nickname: %v", profErr)
+		}
+
 		// Refresh LB nicknames by user_id (all games) via NATS.
 		if js != nil {
 			payload, _ := json.Marshal(map[string]string{
