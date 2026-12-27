@@ -12,7 +12,7 @@ import { gameIcon } from '../../lib/gameIcons';
 import { formatScore } from '../../lib/formatPrice';
 import { Badge } from '../ui/Badge';
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 
 const TYPE_FILTERS = [
   { value: '', label: 'Все' },

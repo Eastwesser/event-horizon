@@ -14,6 +14,7 @@ type mockHistory struct {
 	lastPayload string
 	lastType    string
 	lastUser    string
+	lastLimit   int
 	before      time.Time
 	insertID    string
 	list        []*model.Event
@@ -31,8 +32,8 @@ func (m *mockHistory) Insert(_ context.Context, userID, eventType, payload strin
 	}
 	return m.insertID, nil
 }
-func (m *mockHistory) List(_ context.Context, userID, eventType string, _, _ int) ([]*model.Event, int64, error) {
-	m.lastUser, m.lastType = userID, eventType
+func (m *mockHistory) List(_ context.Context, userID, eventType string, limit, _ int) ([]*model.Event, int64, error) {
+	m.lastUser, m.lastType, m.lastLimit = userID, eventType, limit
 	return m.list, int64(len(m.list)), m.err
 }
 func (m *mockHistory) DeleteOlderThan(_ context.Context, before time.Time) (int64, error) {
@@ -70,8 +71,19 @@ func TestRecordEvent_ValidationAndNormalize(t *testing.T) {
 func TestListEvents_Delegates(t *testing.T) {
 	repo := &mockHistory{list: []*model.Event{{ID: "1", EventType: "login"}}}
 	got, total, err := New(repo, 7).ListEvents(context.Background(), "u1", "login", 10, 0)
-	if err != nil || total != 1 || got[0].ID != "1" {
-		t.Fatalf("%v %d %v", got, total, err)
+	if err != nil || total != 1 || got[0].ID != "1" || repo.lastLimit != 10 {
+		t.Fatalf("%v %d limit=%d err=%v", got, total, repo.lastLimit, err)
+	}
+}
+
+func TestListEvents_DefaultAndCapAtTen(t *testing.T) {
+	repo := &mockHistory{list: []*model.Event{}}
+	svc := New(repo, 7)
+	if _, _, err := svc.ListEvents(context.Background(), "u1", "", 0, 0); err != nil || repo.lastLimit != 10 {
+		t.Fatalf("default limit=%d err=%v", repo.lastLimit, err)
+	}
+	if _, _, err := svc.ListEvents(context.Background(), "u1", "", 100, 0); err != nil || repo.lastLimit != 10 {
+		t.Fatalf("cap limit=%d err=%v", repo.lastLimit, err)
 	}
 }
 

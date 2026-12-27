@@ -41,7 +41,16 @@ func (s *HistoryService) RecordEvent(ctx context.Context, userID, eventType, pay
 	return s.repo.Insert(ctx, userID, eventType, payload)
 }
 
+const defaultListLimit = 10
+const maxListLimit = 10
+
 func (s *HistoryService) ListEvents(ctx context.Context, userID, eventType string, limit, offset int) ([]*model.Event, int64, error) {
+	if limit <= 0 {
+		limit = defaultListLimit
+	}
+	if limit > maxListLimit {
+		limit = maxListLimit
+	}
 	return s.repo.List(ctx, userID, eventType, limit, offset)
 }
 
