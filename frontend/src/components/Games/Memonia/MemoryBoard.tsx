@@ -1,5 +1,5 @@
 // frontend/src/components/Games/Memonia/MemoryBoard.tsx
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ANIMAL_EMOJIS, FRUIT_EMOJIS, useMemoryStore } from './memoryStore';
 import { MemoryCard } from './MemoryCard';
 
@@ -7,7 +7,7 @@ interface MemoryBoardProps {
   skin?: 'default' | 'animals';
 }
 
-export function MemoryBoard({ skin = 'default' }: MemoryBoardProps) {
+export const MemoryBoard = memo(function MemoryBoard({ skin = 'default' }: MemoryBoardProps) {
   const { cards, flipCard, gameOver, flippedIndices, matchedPairs } = useMemoryStore();
   const [boardMismatch, setBoardMismatch] = useState(false);
   const prevRef = useRef({ flippedLen: 0, matchedPairs: 0 });
@@ -27,14 +27,22 @@ export function MemoryBoard({ skin = 'default' }: MemoryBoardProps) {
     prevRef.current = { flippedLen, matchedPairs };
   }, [flippedIndices, matchedPairs]);
 
-  const getCardEmoji = (originalEmoji: string) => {
-    if (skin !== 'animals') return originalEmoji;
-    const index = (FRUIT_EMOJIS as readonly string[]).indexOf(originalEmoji);
-    if (index !== -1 && index < ANIMAL_EMOJIS.length) {
-      return ANIMAL_EMOJIS[index];
-    }
-    return originalEmoji;
-  };
+  const getCardEmoji = useCallback(
+    (originalEmoji: string) => {
+      if (skin !== 'animals') return originalEmoji;
+      const index = (FRUIT_EMOJIS as readonly string[]).indexOf(originalEmoji);
+      if (index !== -1 && index < ANIMAL_EMOJIS.length) {
+        return ANIMAL_EMOJIS[index];
+      }
+      return originalEmoji;
+    },
+    [skin],
+  );
+
+  const flipHandlers = useMemo(
+    () => cards.map((_, index) => () => flipCard(index)),
+    [cards, flipCard],
+  );
 
   if (!cards.length) {
     return <div className="memory-board__empty">Загрузка...</div>;
@@ -52,11 +60,11 @@ export function MemoryBoard({ skin = 'default' }: MemoryBoardProps) {
           emoji={getCardEmoji(card.emoji)}
           flipped={card.flipped}
           matched={card.matched}
-          onClick={() => flipCard(index)}
+          onClick={flipHandlers[index]}
           disabled={gameOver}
           skin={skin}
         />
       ))}
     </div>
   );
-}
+});
