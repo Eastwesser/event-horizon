@@ -14,7 +14,8 @@ type Config struct {
     DBPassword  string
     DBName      string
     NATSUrl     string
-    BillingGRPCAddr string
+    BillingGRPCAddr       string
+    LeaderboardGRPCAddr string
 }
 
 func Load() *Config {
@@ -27,7 +28,8 @@ func Load() *Config {
         DBPassword:      getEnv("DB_PASSWORD", "eventhorizon"),
         DBName:          getEnv("DB_NAME", "eventhorizon_game"),
         NATSUrl:         getEnv("NATS_URL", "nats://localhost:4222"),
-        BillingGRPCAddr: getEnv("BILLING_ADDR", "billing:50053"),
+        BillingGRPCAddr:       getEnv("BILLING_ADDR", "billing:50053"),
+        LeaderboardGRPCAddr: getEnv("LEADERBOARD_ADDR", "leaderboard:50054"),
     }
 }
 

@@ -13,6 +13,7 @@ import { Icon } from '../../ui/Icon';
 import Notification from '../../Common/Notification/Notification';
 import { Balance } from '../../Billing/Balance';
 import { BoostCheckbox, boostUnrankedToast } from '../BoostCheckbox';
+import { rankedSubmitSuccessMessage, submitOutcomeMessage } from '../../../lib/gameSubmitToast';
 import { GameOverActions } from '../GameOverActions';
 import { GameHelp } from '../../../lib/GameHelp';
 import { cn } from '../../../lib/cn';
@@ -100,6 +101,7 @@ export function FlappyGame() {
     PIPE_GAP,
     lastSubmitRanked,
     lastSubmitMessage,
+    lastSubmitPayload,
   } = useFlappyStore();
 
   useEffect(() => {
@@ -173,14 +175,18 @@ export function FlappyGame() {
   }, [jump, useBoost, boostBusy, started]);
 
   useEffect(() => {
-    if (lastSubmitMessage == null || lastSubmitRanked == null) return;
+    if (lastSubmitRanked == null) return;
     if (lastSubmitRanked === false) {
+      setSaveMessage({ type: 'success', text: boostUnrankedToast() });
+      return;
+    }
+    if (lastSubmitPayload) {
       setSaveMessage({
         type: 'success',
-        text: boostUnrankedToast(),
+        text: rankedSubmitSuccessMessage(lastSubmitPayload as { rank?: number }),
       });
     }
-  }, [lastSubmitMessage, lastSubmitRanked]);
+  }, [lastSubmitRanked, lastSubmitPayload]);
 
   const handleManualSave = async () => {
     const state = useFlappyStore.getState();
@@ -211,6 +217,10 @@ export function FlappyGame() {
           response.data?.ranked === true &&
           !runBoosted &&
           !String(response.data?.message || '').includes('not ranked');
+        setSaveMessage({
+          type: 'success',
+          text: submitOutcomeMessage(response.data, runBoosted),
+        });
         if (ranked) {
           const storageKey = `gameScores_${userId}`;
           const totalScoreKey = `totalScore_${userId}`;
@@ -224,10 +234,7 @@ export function FlappyGame() {
           localStorage.setItem(`flappyGamesPlayed_${userId}`, String(played + 1));
           const totalScore = parseInt(localStorage.getItem(totalScoreKey) || '0');
           localStorage.setItem(totalScoreKey, String(totalScore + score));
-          setSaveMessage({ type: 'success', text: 'Счёт сохранён · рекорд в лидерборд' });
           void import('../../../lib/achievements').then(({ afterRankedSubmit }) => afterRankedSubmit());
-        } else {
-          setSaveMessage({ type: 'success', text: boostUnrankedToast() });
         }
       }
     } catch {
@@ -437,7 +444,7 @@ export function FlappyGame() {
         {!boosted && lastSubmitRanked === true && (
           <p className="mt-3 inline-flex items-center gap-2 text-sm text-success">
             <Icon name="check" className="h-4 w-4" aria-hidden />
-            Счёт сохранён · рекорд в лидерборд
+            {rankedSubmitSuccessMessage((lastSubmitPayload ?? {}) as { rank?: number })}
           </p>
         )}
         {!boosted && lastSubmitRanked === false && lastSubmitMessage && (

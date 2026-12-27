@@ -80,7 +80,7 @@ func (b *stubBilling) GetTransactionHistory(context.Context, *billingPb.GetTrans
 }
 
 func TestGetGameInfo(t *testing.T) {
-	svc := NewGameService(&mockGameRepo{}, nil, nil)
+	svc := NewGameService(&mockGameRepo{}, nil, nil, nil)
 	for _, id := range []string{"hexagon", "memory", "flappy", "towers", "hanoi", "twenty48", "gears", "companion"} {
 		info, err := svc.GetGameInfo(context.Background(), id)
 		if err != nil || info == nil || info.GameID != id {
@@ -94,7 +94,7 @@ func TestGetGameInfo(t *testing.T) {
 }
 
 func TestSubmitScore_UnknownAndFlappyValidation(t *testing.T) {
-	svc := NewGameService(&mockGameRepo{}, nil, nil)
+	svc := NewGameService(&mockGameRepo{}, nil, nil, nil)
 	resp, err := svc.SubmitScore(context.Background(), &SubmitScoreRequest{GameID: "nope", UserID: "u"})
 	if err != nil || resp.Success {
 		t.Fatalf("%+v err=%v", resp, err)
@@ -115,7 +115,7 @@ func TestSubmitScore_UnknownAndFlappyValidation(t *testing.T) {
 
 func TestSubmitScore_FlappyNewRecord(t *testing.T) {
 	repo := &mockGameRepo{highscore: 5}
-	svc := NewGameService(repo, nil, nil)
+	svc := NewGameService(repo, nil, nil, nil)
 	resp, err := svc.SubmitScore(context.Background(), &SubmitScoreRequest{
 		UserID: "u1", GameID: "flappy", Score: 50, Level: 2, UserEmail: "a@b.c", Nickname: "n",
 	})
@@ -128,7 +128,7 @@ func TestSubmitScore_FlappyNewRecord(t *testing.T) {
 }
 
 func TestSubmitScore_Twenty48BelowMinRejected(t *testing.T) {
-	svc := NewGameService(&mockGameRepo{}, nil, nil)
+	svc := NewGameService(&mockGameRepo{}, nil, nil, nil)
 	resp, err := svc.SubmitScore(context.Background(), &SubmitScoreRequest{
 		UserID: "u1", GameID: "twenty48", Score: 12, Level: 1,
 	})
@@ -145,7 +145,7 @@ func TestSubmitScore_Twenty48BelowMinRejected(t *testing.T) {
 
 func TestSubmitScore_FlappyNonRecord(t *testing.T) {
 	repo := &mockGameRepo{highscore: 100}
-	svc := NewGameService(repo, nil, nil)
+	svc := NewGameService(repo, nil, nil, nil)
 	resp, err := svc.SubmitScore(context.Background(), &SubmitScoreRequest{
 		UserID: "u1", GameID: "flappy", Score: 10, Level: 1,
 	})
@@ -156,7 +156,7 @@ func TestSubmitScore_FlappyNonRecord(t *testing.T) {
 
 func TestSubmitScore_BoostedNotRanked(t *testing.T) {
 	repo := &mockGameRepo{consumeOK: true, consumeID: "b1"}
-	svc := NewGameService(repo, nil, nil)
+	svc := NewGameService(repo, nil, nil, nil)
 	resp, err := svc.SubmitScore(context.Background(), &SubmitScoreRequest{
 		UserID: "u1", GameID: "flappy", Score: 20, Level: 1, BoostID: "b1",
 	})
@@ -167,7 +167,7 @@ func TestSubmitScore_BoostedNotRanked(t *testing.T) {
 
 func TestSubmitScore_TowersAndHanoi(t *testing.T) {
 	repo := &mockGameRepo{highscore: 0}
-	svc := NewGameService(repo, nil, nil)
+	svc := NewGameService(repo, nil, nil, nil)
 	resp, err := svc.SubmitScore(context.Background(), &SubmitScoreRequest{
 		UserID: "u", GameID: "towers", Score: 100, Level: 1,
 	})
@@ -185,7 +185,7 @@ func TestSubmitScore_TowersAndHanoi(t *testing.T) {
 func TestSubmitScore_MoreGamesAndOutboxFallback(t *testing.T) {
 	repo := &mockGameRepo{highscore: 0, err: errors.New("outbox down")}
 	// err on SaveHighscoreAndEnqueueOutbox triggers fallback SaveHighscore
-	svc := NewGameService(repo, nil, nil)
+	svc := NewGameService(repo, nil, nil, nil)
 	for _, tc := range []struct {
 		game  string
 		score int
@@ -209,7 +209,7 @@ func TestSubmitScore_MoreGamesAndOutboxFallback(t *testing.T) {
 	// SaveHighscoreAndEnqueueOutbox returns err; SaveHighscore also uses m.err — need split
 	// use custom: first call fails enqueue+hs, SaveHighscore succeeds if we clear err after
 	failOnce := &failEnqueueRepo{mockGameRepo: mockGameRepo{highscore: 0}}
-	svc = NewGameService(failOnce, nil, nil)
+	svc = NewGameService(failOnce, nil, nil, nil)
 	resp, err := svc.SubmitScore(context.Background(), &SubmitScoreRequest{
 		UserID: "u", GameID: "flappy", Score: 30, Level: 1,
 	})
@@ -218,7 +218,7 @@ func TestSubmitScore_MoreGamesAndOutboxFallback(t *testing.T) {
 	}
 	// non-record outbox fail → direct publish skip
 	failEnq := &failEnqueueRepo{mockGameRepo: mockGameRepo{highscore: 1000}}
-	svc = NewGameService(failEnq, nil, nil)
+	svc = NewGameService(failEnq, nil, nil, nil)
 	resp, err = svc.SubmitScore(context.Background(), &SubmitScoreRequest{
 		UserID: "u", GameID: "flappy", Score: 1, Level: 1,
 	})
@@ -245,7 +245,7 @@ func (f *failEnqueueRepo) EnqueueOutbox(context.Context, string, []byte) error {
 
 func TestSubmitScore_ActiveBoostLookup(t *testing.T) {
 	repo := &mockGameRepo{activeBoost: "ab1", consumeOK: true, consumeID: "ab1"}
-	resp, err := NewGameService(repo, nil, nil).SubmitScore(context.Background(), &SubmitScoreRequest{
+	resp, err := NewGameService(repo, nil, nil, nil).SubmitScore(context.Background(), &SubmitScoreRequest{
 		UserID: "u", GameID: "flappy", Score: 10, Level: 1, // no BoostID — lookup path
 	})
 	if err != nil || resp.Ranked {
@@ -254,16 +254,16 @@ func TestSubmitScore_ActiveBoostLookup(t *testing.T) {
 }
 
 func TestStartBoost_BillingUnavailableAndSpendFail(t *testing.T) {
-	_, err := NewGameService(&mockGameRepo{}, nil, nil).StartBoost(context.Background(), &StartBoostRequest{UserID: "u", GameID: "flappy"})
+	_, err := NewGameService(&mockGameRepo{}, nil, nil, nil).StartBoost(context.Background(), &StartBoostRequest{UserID: "u", GameID: "flappy"})
 	if err == nil {
 		t.Fatal("expected billing unavailable")
 	}
-	_, err = NewGameService(&mockGameRepo{}, nil, &stubBilling{spendErr: errors.New("insufficient balance")}).
+	_, err = NewGameService(&mockGameRepo{}, nil, &stubBilling{spendErr: errors.New("insufficient balance")}, nil).
 		StartBoost(context.Background(), &StartBoostRequest{UserID: "u", GameID: "flappy"})
 	if err == nil {
 		t.Fatal("expected spend fail")
 	}
-	_, err = NewGameService(&mockGameRepo{}, nil, &stubBilling{spendOK: false}).
+	_, err = NewGameService(&mockGameRepo{}, nil, &stubBilling{spendOK: false}, nil).
 		StartBoost(context.Background(), &StartBoostRequest{UserID: "u", GameID: "flappy"})
 	if err == nil {
 		t.Fatal("expected success=false")
@@ -273,13 +273,13 @@ func TestStartBoost_BillingUnavailableAndSpendFail(t *testing.T) {
 func TestStartBoost_AllowedGames(t *testing.T) {
 	repo := &mockGameRepo{}
 	billing := &stubBilling{spendOK: true, spendBal: 90}
-	svc := NewGameService(repo, nil, billing)
+	svc := NewGameService(repo, nil, billing, nil)
 	resp, err := svc.StartBoost(context.Background(), &StartBoostRequest{UserID: "u1", GameID: "flappy"})
 	if err != nil || !resp.Boosted || resp.Cost != 10 || !repo.createBoost {
 		t.Fatalf("flappy: %+v err=%v", resp, err)
 	}
 	repo2 := &mockGameRepo{}
-	svc2 := NewGameService(repo2, nil, billing)
+	svc2 := NewGameService(repo2, nil, billing, nil)
 	resp, err = svc2.StartBoost(context.Background(), &StartBoostRequest{UserID: "u1", GameID: "towers"})
 	if err != nil || !resp.Boosted || resp.Cost != 10 || !repo2.createBoost {
 		t.Fatalf("towers: %+v err=%v", resp, err)
@@ -292,7 +292,7 @@ func TestStartBoost_AllowedGames(t *testing.T) {
 
 func TestStartBoost_ReusesActive(t *testing.T) {
 	repo := &mockGameRepo{activeBoost: "existing"}
-	svc := NewGameService(repo, nil, &stubBilling{spendOK: true})
+	svc := NewGameService(repo, nil, &stubBilling{spendOK: true}, nil)
 	resp, err := svc.StartBoost(context.Background(), &StartBoostRequest{UserID: "u1", GameID: "flappy"})
 	if err != nil || !resp.Boosted || resp.BoostID != "existing" || repo.createBoost {
 		t.Fatalf("%+v create=%v err=%v", resp, repo.createBoost, err)
@@ -303,7 +303,7 @@ func TestStartBoost_ReusesActive(t *testing.T) {
 var _ repository.GameRepository = (*mockGameRepo)(nil)
 
 func TestSubmitScore_HexagonMemorySmoke(t *testing.T) {
-	svc := NewGameService(&mockGameRepo{highscore: 0}, nil, nil)
+	svc := NewGameService(&mockGameRepo{highscore: 0}, nil, nil, nil)
 	// Exercise validator branches (empty seed/moves — outcome depends on validators).
 	resp, err := svc.SubmitScore(context.Background(), &SubmitScoreRequest{
 		UserID: "u", GameID: "hexagon", Score: 10, Seed: "", Moves: nil,
@@ -320,7 +320,7 @@ func TestSubmitScore_HexagonMemorySmoke(t *testing.T) {
 }
 
 func TestStartBoost_NilRequest(t *testing.T) {
-	_, err := NewGameService(&mockGameRepo{}, nil, &stubBilling{spendOK: true}).StartBoost(context.Background(), nil)
+	_, err := NewGameService(&mockGameRepo{}, nil, &stubBilling{spendOK: true}, nil).StartBoost(context.Background(), nil)
 	if err == nil {
 		t.Fatal("expected error")
 	}

@@ -26,6 +26,7 @@ interface TowerState {
   boostId: string | null;
   lastSubmitRanked: boolean | null;
   lastSubmitMessage: string | null;
+  lastSubmitPayload: Record<string, unknown> | null;
   GAME_WIDTH: number;
   GAME_HEIGHT: number;
   BASE_SPEED: number;
@@ -101,6 +102,7 @@ export const useTowerStore = create<TowerState>((set, get) => ({
   boostId: null,
   lastSubmitRanked: null,
   lastSubmitMessage: null,
+  lastSubmitPayload: null,
   GAME_WIDTH,
   GAME_HEIGHT,
   BASE_SPEED,
@@ -134,6 +136,7 @@ export const useTowerStore = create<TowerState>((set, get) => ({
       boostId: opts?.boostId ?? null,
       lastSubmitRanked: null,
       lastSubmitMessage: null,
+      lastSubmitPayload: null,
     });
 
     const gameLoop = setInterval(() => {
@@ -322,6 +325,7 @@ export const useTowerStore = create<TowerState>((set, get) => ({
         set({
           lastSubmitRanked: ranked,
           lastSubmitMessage: String(response.data?.message || ''),
+          lastSubmitPayload: (response.data ?? null) as Record<string, unknown> | null,
         });
 
         if (ranked) {

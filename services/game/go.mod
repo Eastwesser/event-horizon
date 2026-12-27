@@ -51,8 +51,11 @@ replace github.com/Eastwesser/event-horizon/services/game/proto => ./proto
 
 replace github.com/Eastwesser/event-horizon/services/billing/proto => ../billing/proto
 
+replace github.com/Eastwesser/event-horizon/services/leaderboard/proto => ../leaderboard/proto
+
 require (
 	github.com/Eastwesser/event-horizon/services/billing/proto v0.0.0
+	github.com/Eastwesser/event-horizon/services/leaderboard/proto v0.0.0
 	github.com/Eastwesser/event-horizon/services/game/proto v0.0.0-20261127191611-e298f919ef20
 	github.com/lib/pq v1.12.3
 )

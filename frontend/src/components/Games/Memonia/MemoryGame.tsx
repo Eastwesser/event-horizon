@@ -11,6 +11,7 @@ import { Icon } from '../../ui/Icon';
 import Notification from '../../Common/Notification/Notification';
 import { Balance } from '../../Billing/Balance';
 import { BoostCheckbox, boostUnrankedToast } from '../BoostCheckbox';
+import { submitOutcomeMessage } from '../../../lib/gameSubmitToast';
 import { GameOverActions } from '../GameOverActions';
 import { GameShell, ScoreChip } from '../../ui/GameShell';
 import { Button } from '../../ui/Button';
@@ -101,11 +102,11 @@ export function MemoryGame() {
 
   const handleSubmitScore = async () => {
     await submitScore();
-    const ranked = useMemoryStore.getState().lastSubmitRanked;
+    const { lastSubmitPayload, boosted } = useMemoryStore.getState();
     setScoreSaved(true);
     setSaveMessage({
       type: 'success',
-      text: ranked === false ? boostUnrankedToast() : 'Счёт сохранён · рекорд в лидерборд',
+      text: submitOutcomeMessage(lastSubmitPayload ?? {}, boosted),
     });
     setTimeout(() => setSaveMessage(null), 3000);
   };

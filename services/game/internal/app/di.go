@@ -29,6 +29,7 @@ import (
 	"github.com/Eastwesser/event-horizon/platform/pkg/closer"
 	"github.com/Eastwesser/event-horizon/platform/pkg/logger"
 	billingPb "github.com/Eastwesser/event-horizon/services/billing/proto"
+	leaderboardPb "github.com/Eastwesser/event-horizon/services/leaderboard/proto"
 	"github.com/Eastwesser/event-horizon/services/game/internal/config"
 	"github.com/Eastwesser/event-horizon/services/game/internal/handler"
 	"github.com/Eastwesser/event-horizon/services/game/internal/interceptor"
@@ -41,15 +42,16 @@ import (
 
 
 type diContainer struct {
-	cfg config.ConfigProvider
+	cfg                 config.ConfigProvider
 
-	db            *sql.DB
-	nc            *nats.Conn
-	js            nats.JetStreamContext
-	billingClient billingPb.BillingServiceClient
-	repo          repository.GameRepository
-	svc           service.GameService
-	api           pb.GameServiceServer
+	db                  *sql.DB
+	nc                  *nats.Conn
+	js            	    nats.JetStreamContext
+	billingClient       billingPb.BillingServiceClient
+	leaderboardClient 	leaderboardPb.LeaderboardServiceClient
+	repo              	repository.GameRepository
+	svc           		service.GameService
+	api           		pb.GameServiceServer
 }
 
 func newDiContainer(cfg config.ConfigProvider) *diContainer {
@@ -197,8 +199,20 @@ func (a *App) initDomain(_ context.Context) error {
 		a.log.Info("billing client ready", "addr", addr)
 	}
 
+	lbAddr := a.cfg.LeaderboardAddr()
+	lbConn, err := grpc.NewClient(lbAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		a.log.Warn("leaderboard dial failed; submit rank omitted", "addr", lbAddr, "err", err)
+	} else {
+		a.di.leaderboardClient = leaderboardPb.NewLeaderboardServiceClient(lbConn)
+		a.closer.AddNamed("leaderboard grpc", func(context.Context) error {
+			return lbConn.Close()
+		})
+		a.log.Info("leaderboard client ready", "addr", lbAddr)
+	}
+
 	a.di.repo = repository.NewPostgresGameRepo(a.di.db)
-	a.di.svc = service.NewGameService(a.di.repo, a.di.js, a.di.billingClient)
+	a.di.svc = service.NewGameService(a.di.repo, a.di.js, a.di.billingClient, a.di.leaderboardClient)
 	a.di.api = handler.NewGameHandler(a.di.svc)
 	return nil
 }

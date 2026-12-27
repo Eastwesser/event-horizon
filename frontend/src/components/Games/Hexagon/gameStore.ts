@@ -64,6 +64,7 @@ interface GameState {
   boostId: string | null;
   boostHighlight: boolean;
   lastSubmitRanked: boolean | null;
+  lastSubmitPayload: Record<string, unknown> | null;
 
   initGame: (opts?: { boosted?: boolean; boostId?: string | null }) => void;
   addPancakeToHex: (trayId: number, coord: HexCoord) => void;
@@ -93,6 +94,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   boostId: null,
   boostHighlight: false,
   lastSubmitRanked: null,
+  lastSubmitPayload: null,
 
   initGame: (opts) => {
     // Создаём пустое поле
@@ -118,6 +120,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       boostId: opts?.boostId ?? null,
       boostHighlight: boosted,
       lastSubmitRanked: null,
+      lastSubmitPayload: null,
     });
   },
 
@@ -135,7 +138,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   // },
 
   setGameOver: (finalScore: number) => {
-    set({ isGameOver: true, finalScore, score: finalScore, lastSubmitRanked: null });
+    set({ isGameOver: true, finalScore, score: finalScore, lastSubmitRanked: null, lastSubmitPayload: null });
     void get().submitScore();
   },
 
@@ -391,7 +394,11 @@ export const useGameStore = create<GameState>((set, get) => ({
         response.data?.ranked === true &&
         !boosted &&
         !String(response.data?.message || '').includes('not ranked');
-      set({ lastSubmitRanked: ranked, gameMoves: [] });
+      set({
+        lastSubmitRanked: ranked,
+        lastSubmitPayload: (response.data ?? null) as Record<string, unknown> | null,
+        gameMoves: [],
+      });
 
       if (!ranked) return;
 

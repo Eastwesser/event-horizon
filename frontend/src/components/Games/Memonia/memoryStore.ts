@@ -22,6 +22,7 @@ interface MemoryState {
   boosted: boolean;
   boostId: string | null;
   lastSubmitRanked: boolean | null;
+  lastSubmitPayload: Record<string, unknown> | null;
 
   initGame: (opts?: { boosted?: boolean; boostId?: string | null }) => void;
   flipCard: (index: number) => void;
@@ -98,6 +99,7 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
   boosted: false,
   boostId: null,
   lastSubmitRanked: null,
+  lastSubmitPayload: null,
 
   initGame: (opts) => {
     const deck = createDeck();
@@ -113,6 +115,7 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
       boosted: opts?.boosted ?? false,
       boostId: opts?.boostId ?? null,
       lastSubmitRanked: null,
+      lastSubmitPayload: null,
     });
     if (opts?.boosted) {
       // Defer so cards paint face-down first, then flash one pair.
@@ -304,7 +307,10 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
           response.data?.ranked === true &&
           !boosted &&
           !String(response.data?.message || '').includes('not ranked');
-        set({ lastSubmitRanked: ranked });
+        set({
+          lastSubmitRanked: ranked,
+          lastSubmitPayload: (response.data ?? null) as Record<string, unknown> | null,
+        });
         if (!ranked) return;
 
         const storageKey = `gameScores_${userId}`;

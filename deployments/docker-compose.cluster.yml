@@ -652,12 +652,15 @@ services:
       - DB_PASSWORD=${POSTGRES_PASSWORD:-eventhorizon}
       - DB_NAME=eventhorizon_game
       - BILLING_ADDR=billing:50053
+      - LEADERBOARD_ADDR=leaderboard:50054
     depends_on:
       postgres-game:
         condition: service_healthy
       nats-1:
         condition: service_healthy
       billing:
+        condition: service_healthy
+      leaderboard:
         condition: service_healthy
     restart: unless-stopped    
     networks:

@@ -10,6 +10,7 @@ import { Modal } from '../../ui/Modal';
 import Notification from '../../Common/Notification/Notification';
 import { Icon } from '../../ui/Icon';
 import { BoostCheckbox, boostUnrankedToast } from '../BoostCheckbox';
+import { submitOutcomeMessage } from '../../../lib/gameSubmitToast';
 import { GameOverActions } from '../GameOverActions';
 import { GameHelp } from '../../../lib/GameHelp';
 import './HanoiTower.css';
@@ -395,7 +396,7 @@ export function HanoiTower() {
       setLastRanked(ranked);
       setSaveMessage({
         type: 'success',
-        text: ranked ? 'Счёт сохранён · рекорд в лидерборд' : boostUnrankedToast(),
+        text: submitOutcomeMessage(response.data, runBoosted),
       });
       if (ranked) {
         void import('../../../lib/achievements').then(({ afterRankedSubmit }) => afterRankedSubmit());

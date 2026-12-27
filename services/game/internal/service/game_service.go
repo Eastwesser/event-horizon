@@ -14,6 +14,7 @@ import (
     "google.golang.org/grpc/status"
 
     billingPb "github.com/Eastwesser/event-horizon/services/billing/proto"
+    leaderboardPb "github.com/Eastwesser/event-horizon/services/leaderboard/proto"
     "github.com/Eastwesser/event-horizon/services/game/internal/repository"
     hexagonValidator "github.com/Eastwesser/event-horizon/services/game/games/hexagons"
     "github.com/Eastwesser/event-horizon/services/game/games/memory"
@@ -91,10 +92,11 @@ type GameService interface {
 }
 
 type gameService struct {
-    repo          repository.GameRepository
-    js            nats.JetStreamContext
-    validator     *hexagonValidator.Validator
-    billingClient billingPb.BillingServiceClient
+    repo               repository.GameRepository
+    js                 nats.JetStreamContext
+    validator          *hexagonValidator.Validator
+    billingClient      billingPb.BillingServiceClient
+    leaderboardClient leaderboardPb.LeaderboardServiceClient
 }
 
 // minRankedScore is the lowest score we accept for leaderboard/history/outbox per game.
@@ -108,12 +110,13 @@ func minRankedScore(gameID string) (int32, bool) {
 	}
 }
 
-func NewGameService(repo repository.GameRepository, js nats.JetStreamContext, billingClient billingPb.BillingServiceClient) GameService {
+func NewGameService(repo repository.GameRepository, js nats.JetStreamContext, billingClient billingPb.BillingServiceClient, leaderboardClient leaderboardPb.LeaderboardServiceClient) GameService {
     return &gameService{
-        repo:          repo,
-        js:            js,
-        validator:     hexagonValidator.NewValidator(),
-        billingClient: billingClient,
+        repo:               repo,
+        js:                 js,
+        validator:          hexagonValidator.NewValidator(),
+        billingClient:      billingClient,
+        leaderboardClient: leaderboardClient,
     }
 }
 
@@ -358,10 +361,26 @@ func (s *gameService) SubmitScore(ctx context.Context, req *SubmitScoreRequest) 
         }
     }
 
+    rank := int32(0)
+    if s.leaderboardClient != nil {
+        if lbResp, lbErr := s.leaderboardClient.UpdateScore(ctx, &leaderboardPb.UpdateScoreRequest{
+            GameId:    req.GameID,
+            UserId:    req.UserID,
+            UserEmail: req.UserEmail,
+            Nickname:  req.Nickname,
+            Score:     int32(validatedScore),
+            Level:     int32(level),
+        }); lbErr == nil && lbResp != nil {
+            rank = lbResp.GetNewRank()
+        } else if lbErr != nil {
+            log.Printf("leaderboard UpdateScore: %v", lbErr)
+        }
+    }
+
     return &SubmitScoreResponse{
         Success:       true,
         NewHighscore:  validatedScore,
-        Rank:          0,
+        Rank:          int(rank),
         Message:       "score submitted successfully",
         LampsEarned:   lampsEarned,
         TicketsEarned: ticketsEarned,

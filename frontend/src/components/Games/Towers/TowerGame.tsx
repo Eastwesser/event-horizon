@@ -12,6 +12,7 @@ import { Modal } from '../../ui/Modal';
 import Notification from '../../Common/Notification/Notification';
 import { Icon } from '../../ui/Icon';
 import { BoostCheckbox, boostUnrankedToast } from '../BoostCheckbox';
+import { submitOutcomeMessage } from '../../../lib/gameSubmitToast';
 import { GameOverActions } from '../GameOverActions';
 import { GameHelp } from '../../../lib/GameHelp';
 import { cn } from '../../../lib/cn';
@@ -146,10 +147,10 @@ export function TowerGame() {
 
   const handleManualSave = async () => {
     await submitScore();
-    const { lastSubmitRanked: ranked } = useTowerStore.getState();
+    const { lastSubmitPayload, boosted } = useTowerStore.getState();
     setSaveMessage({
       type: 'success',
-      text: ranked === false ? boostUnrankedToast() : 'Счёт сохранён · рекорд в лидерборд',
+      text: submitOutcomeMessage(lastSubmitPayload ?? {}, boosted),
     });
   };
 

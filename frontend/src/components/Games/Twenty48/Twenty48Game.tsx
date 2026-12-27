@@ -18,6 +18,7 @@ import { Modal } from '../../ui/Modal';
 import Notification from '../../Common/Notification/Notification';
 import { Icon } from '../../ui/Icon';
 import { BoostCheckbox, boostUnrankedToast } from '../BoostCheckbox';
+import { submitOutcomeMessage } from '../../../lib/gameSubmitToast';
 import { GameOverActions } from '../GameOverActions';
 import { GameHelp } from '../../../lib/GameHelp';
 import './twenty48.css';
@@ -302,7 +303,7 @@ export function Twenty48Game() {
         !String(response.data?.message || '').includes('not ranked');
       setLastRanked(ranked);
       setNotif({
-        message: ranked ? 'Счёт сохранён · рекорд в лидерборд' : boostUnrankedToast(),
+        message: submitOutcomeMessage(response.data, runBoosted),
         type: 'success',
       });
       if (ranked) {

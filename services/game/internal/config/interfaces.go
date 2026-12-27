@@ -8,6 +8,7 @@ type ConfigProvider interface {
 	NATSConfig() NATSConfig
 	LoggerConfig() LoggerConfig
 	BillingAddr() string
+	LeaderboardAddr() string
 }
 
 type GRPCConfig interface {
@@ -94,4 +95,8 @@ func (c *Config) LoggerConfig() LoggerConfig {
 
 func (c *Config) BillingAddr() string {
 	return c.BillingGRPCAddr
+}
+
+func (c *Config) LeaderboardAddr() string {
+	return c.LeaderboardGRPCAddr
 }

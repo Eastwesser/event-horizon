@@ -15,6 +15,7 @@ import { Modal } from '../../ui/Modal';
 import { Spinner } from '../../ui/Spinner';
 import Notification from '../../Common/Notification/Notification';
 import { BoostCheckbox, boostUnrankedToast } from '../BoostCheckbox';
+import { rankedSubmitSuccessMessage } from '../../../lib/gameSubmitToast';
 import { GameOverActions } from '../GameOverActions';
 import { GameHelp } from '../../../lib/GameHelp';
 import { pluralBliny } from '../../../lib/pluralize';
@@ -55,6 +56,7 @@ export function HexagonGame() {
     boosted,
     boostHighlight,
     lastSubmitRanked,
+    lastSubmitPayload,
   } = useGameStore();
 
   useEffect(() => {
@@ -199,7 +201,7 @@ export function HexagonGame() {
         {!boosted && lastSubmitRanked === true && (
           <p className="mt-3 inline-flex items-center gap-2 text-sm text-success">
             <Icon name="check" className="h-4 w-4" aria-hidden />
-            Счёт сохранён · рекорд в лидерборд
+            {rankedSubmitSuccessMessage((lastSubmitPayload ?? {}) as { rank?: number })}
           </p>
         )}
         <div className="mt-5 text-center">

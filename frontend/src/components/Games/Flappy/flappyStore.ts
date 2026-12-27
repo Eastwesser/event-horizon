@@ -56,6 +56,7 @@ interface FlappyState {
   boosted: boolean;
   lastSubmitRanked: boolean | null;
   lastSubmitMessage: string | null;
+  lastSubmitPayload: Record<string, unknown> | null;
 
   setLevel: (level: number) => void;
   startGame: (opts?: { boostId?: string | null; boosted?: boolean; level?: number }) => void;
@@ -93,6 +94,7 @@ export const useFlappyStore = create<FlappyState>((set, get) => ({
   boosted: false,
   lastSubmitRanked: null,
   lastSubmitMessage: null,
+  lastSubmitPayload: null,
 
   setLevel: (level) => {
     const lv = clampLevel(level);
@@ -135,6 +137,7 @@ export const useFlappyStore = create<FlappyState>((set, get) => ({
       boosted,
       lastSubmitRanked: null,
       lastSubmitMessage: null,
+      lastSubmitPayload: null,
       PIPE_GAP: phys.PIPE_GAP,
       PIPE_SPACING: phys.PIPE_SPACING,
       GAP_JITTER: phys.GAP_JITTER,
@@ -230,6 +233,7 @@ export const useFlappyStore = create<FlappyState>((set, get) => ({
       score: 0,
       lastSubmitRanked: null,
       lastSubmitMessage: null,
+      lastSubmitPayload: null,
       PIPE_GAP: phys.PIPE_GAP,
       PIPE_SPACING: phys.PIPE_SPACING,
       PIPE_SPEED: phys.PIPE_SPEED,
@@ -304,6 +308,7 @@ export const useFlappyStore = create<FlappyState>((set, get) => ({
         set({
           lastSubmitRanked: ranked,
           lastSubmitMessage: response.data?.message || null,
+          lastSubmitPayload: (response.data ?? null) as Record<string, unknown> | null,
         });
         if (import.meta.env.DEV) {
           console.log(`Flappy score submitted: ${score} L${level} ranked=${ranked}`);
