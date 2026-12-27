@@ -4,6 +4,14 @@
 
 ---
 
+## Storage driver
+
+Production and compose use **`INVENTORY_DRIVER=postgres`** (default). PostgreSQL carries the transactional outbox and is the only supported path for catalog writes in the live stack.
+
+`mongo` remains for **integration / alternate driver tests** only (`repository/mongo_repo.go`); do not deploy Mongo for production inventory without an explicit architecture decision.
+
+---
+
 ## 🏗️ Архитектура
 
 Inventory Service — это **отдельный микросервис** со своей собственной логикой и хранилищем.

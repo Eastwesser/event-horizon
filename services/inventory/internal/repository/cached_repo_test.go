@@ -46,13 +46,13 @@ func (s *stubRepo) GetStats(context.Context) (*model.Stats, error) {
 
 func TestNewCachedRepository_nilCachePassthrough(t *testing.T) {
 	base := &stubRepo{item: &model.Item{ID: "1", Name: "x"}}
-	repo := repository.NewCachedRepository(base, nil)
+	repo := repository.NewCachedRepository(base, nil, nil)
 	require.Equal(t, base, repo)
 }
 
 func TestCachedRepository_implementsInterface(t *testing.T) {
 	base := &stubRepo{item: &model.Item{ID: "1", Name: "x"}}
-	var _ repository.InventoryRepository = repository.NewCachedRepository(base, nil)
+	var _ repository.InventoryRepository = repository.NewCachedRepository(base, nil, nil)
 }
 
 // GetItemIncludingDeleted returns the stub item even when it is soft-deleted.

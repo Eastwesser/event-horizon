@@ -8,6 +8,7 @@ import (
 
 	"github.com/nats-io/nats.go"
 
+	"github.com/Eastwesser/event-horizon/platform/pkg/eventuser"
 	"github.com/Eastwesser/event-horizon/services/analytics/internal/service"
 )
 
@@ -21,9 +22,7 @@ func runSubjectConsumer(ctx context.Context, js nats.JetStreamContext, svc *serv
 		userID := ""
 		var raw map[string]any
 		if err := json.Unmarshal(msg.Data, &raw); err == nil {
-			if v, ok := raw["user_id"].(string); ok {
-				userID = v
-			}
+			userID = eventuser.IDFromMap(raw)
 		}
 		if err := svc.RecordEvent(context.Background(), userID, subject, string(msg.Data)); err != nil {
 			log.Printf("analytics ingest %s: %v", subject, err)

@@ -43,6 +43,7 @@ type diContainer struct {
 	nc          *nats.Conn
 	js          nats.JetStreamContext
 	baseRepo    repository.InventoryRepository
+	txRepo      repository.TransactionalRepository
 	cache       *repository.RedisCacheRepo
 	repo        repository.InventoryRepository
 	outbox      repository.ItemOutboxWriter
@@ -111,6 +112,11 @@ func (a *App) initRepository(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		pg, ok := repo.(repository.TransactionalRepository)
+		if !ok {
+			return fmt.Errorf("postgres driver must implement TransactionalRepository")
+		}
+		a.di.txRepo = pg
 		a.di.baseRepo = repo
 		a.di.repo = repo
 		a.di.db = db
@@ -210,10 +216,10 @@ func (a *App) initDomain(_ context.Context) error {
 	a.closer.AddNamed("redis cache", func(context.Context) error {
 		return cache.Close()
 	})
-	a.di.repo = repository.NewCachedRepository(a.di.baseRepo, cache)
-	if ow, ok := a.di.repo.(repository.ItemOutboxWriter); ok {
-		a.di.outbox = ow
+	if a.di.txRepo != nil {
+		a.di.outbox = a.di.txRepo
 	}
+	a.di.repo = repository.NewCachedRepository(a.di.baseRepo, cache, a.di.outbox)
 	a.di.svc = service.NewInventoryService(a.di.repo, a.di.outbox, a.di.js)
 	a.di.api = handler.NewGRPCHandler(a.di.svc)
 	return nil

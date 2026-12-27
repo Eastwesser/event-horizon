@@ -20,6 +20,8 @@ type PostgresRepo struct {
 	db *sql.DB
 }
 
+var _ TransactionalRepository = (*PostgresRepo)(nil)
+
 // NewPostgresRepo создает новый репозиторий PostgreSQL.
 func NewPostgresRepo(db *sql.DB) *PostgresRepo {
 	return &PostgresRepo{db: db}

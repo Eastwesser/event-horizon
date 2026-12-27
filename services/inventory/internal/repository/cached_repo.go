@@ -10,16 +10,18 @@ import (
 // CachedRepository decorates InventoryRepository with Redis cache-aside (W6 pattern).
 // RedisCacheRepo remains the low-level storage adapter; this type is the repository decorator.
 type CachedRepository struct {
-	next  InventoryRepository
-	cache *RedisCacheRepo
+	next   InventoryRepository
+	outbox ItemOutboxWriter
+	cache  *RedisCacheRepo
 }
 
 // NewCachedRepository wraps repo with Redis caching. Pass nil cache to disable caching.
-func NewCachedRepository(next InventoryRepository, cache *RedisCacheRepo) InventoryRepository {
+// outbox is the transactional writer on PostgreSQL (nil for MongoDB).
+func NewCachedRepository(next InventoryRepository, cache *RedisCacheRepo, outbox ItemOutboxWriter) InventoryRepository {
 	if cache == nil || next == nil {
 		return next
 	}
-	return &CachedRepository{next: next, cache: cache}
+	return &CachedRepository{next: next, outbox: outbox, cache: cache}
 }
 
 func (c *CachedRepository) CreateItem(ctx context.Context, item *model.Item) error {
@@ -33,11 +35,10 @@ func (c *CachedRepository) CreateItem(ctx context.Context, item *model.Item) err
 
 // CreateItemWithOutbox delegates to the wrapped repo when it supports outbox, then warms cache.
 func (c *CachedRepository) CreateItemWithOutbox(ctx context.Context, item *model.Item, eventType string, eventPayload []byte) error {
-	w, ok := c.next.(ItemOutboxWriter)
-	if !ok {
-		return fmt.Errorf("underlying repository does not support outbox")
+	if c.outbox == nil {
+		return fmt.Errorf("outbox writer not configured")
 	}
-	if err := w.CreateItemWithOutbox(ctx, item, eventType, eventPayload); err != nil {
+	if err := c.outbox.CreateItemWithOutbox(ctx, item, eventType, eventPayload); err != nil {
 		return err
 	}
 	c.warmItem(ctx, item)
