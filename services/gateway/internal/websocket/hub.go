@@ -7,7 +7,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// Hub управляет всеми WebSocket соединениями
+// Hub manages leaderboard WebSocket fan-out (single instance per gateway process).
 type Hub struct {
 	clients    map[*Client]bool
 	broadcast  chan []byte
@@ -16,8 +16,9 @@ type Hub struct {
 	mu         sync.RWMutex
 }
 
+// Client is one browser socket subscribed to leaderboard pushes.
 type Client struct {
-	Hub  *Hub
+	hub  *Hub
 	Conn *websocket.Conn
 	Send chan []byte
 }
@@ -66,7 +67,46 @@ func (h *Hub) Run() {
 	}
 }
 
-// Broadcast отправляет сообщение всем клиентам
 func (h *Hub) Broadcast(message []byte) {
 	h.broadcast <- message
+}
+
+// Serve attaches pumps for a upgraded connection.
+func (h *Hub) Serve(conn *websocket.Conn) {
+	client := &Client{
+		hub:  h,
+		Conn: conn,
+		Send: make(chan []byte, 256),
+	}
+	h.register <- client
+	go client.writePump()
+	go client.readPump()
+}
+
+func (c *Client) readPump() {
+	defer func() {
+		c.hub.unregister <- c
+		c.Conn.Close()
+	}()
+	for {
+		if _, _, err := c.Conn.ReadMessage(); err != nil {
+			break
+		}
+	}
+}
+
+func (c *Client) writePump() {
+	defer c.Conn.Close()
+	for {
+		select {
+		case message, ok := <-c.Send:
+			if !ok {
+				_ = c.Conn.WriteMessage(websocket.CloseMessage, []byte{})
+				return
+			}
+			if err := c.Conn.WriteMessage(websocket.TextMessage, message); err != nil {
+				return
+			}
+		}
+	}
 }

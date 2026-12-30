@@ -48,6 +48,7 @@ import (
 	"github.com/Eastwesser/event-horizon/services/gateway/api"
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/cache"
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/circuit"
+	wshub "github.com/Eastwesser/event-horizon/services/gateway/internal/websocket"
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/client"
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/config"
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/dto"
@@ -333,84 +334,6 @@ func consumeWSTicket(ctx context.Context, rdb *redis.Client, ticket string) (str
 	return rdb.GetDel(ctx, "ws:ticket:"+ticket).Result()
 }
 
-type WSClient struct {
-	hub  *Hub
-	conn *websocket.Conn
-	send chan []byte
-}
-
-type Hub struct {
-	clients    map[*WSClient]bool
-	broadcast  chan []byte
-	register   chan *WSClient
-	unregister chan *WSClient
-}
-
-func NewHub() *Hub {
-	return &Hub{
-		clients:    make(map[*WSClient]bool),
-		broadcast:  make(chan []byte),
-		register:   make(chan *WSClient),
-		unregister: make(chan *WSClient),
-	}
-}
-
-func (h *Hub) Run() {
-	for {
-		select {
-		case client := <-h.register:
-			h.clients[client] = true
-			slog.Info("websocket client connected", "total", len(h.clients))
-		case client := <-h.unregister:
-			if _, ok := h.clients[client]; ok {
-				delete(h.clients, client)
-				close(client.send)
-			}
-			slog.Info("websocket client disconnected", "total", len(h.clients))
-		case message := <-h.broadcast:
-			for client := range h.clients {
-				select {
-				case client.send <- message:
-				default:
-					close(client.send)
-					delete(h.clients, client)
-				}
-			}
-		}
-	}
-}
-
-func (h *Hub) Broadcast(message []byte) {
-	h.broadcast <- message
-}
-
-func (c *WSClient) readPump() {
-	defer func() {
-		c.hub.unregister <- c
-		c.conn.Close()
-	}()
-	for {
-		_, _, err := c.conn.ReadMessage()
-		if err != nil {
-			break
-		}
-	}
-}
-
-func (c *WSClient) writePump() {
-	defer c.conn.Close()
-	for {
-		select {
-		case message, ok := <-c.send:
-			if !ok {
-				c.conn.WriteMessage(websocket.CloseMessage, []byte{})
-				return
-			}
-			c.conn.WriteMessage(websocket.TextMessage, message)
-		}
-	}
-}
-
 const historyMaxListLimit = 10
 
 func historyListLimit(raw string) int {
@@ -494,7 +417,7 @@ func runGateway() {
 	"leaderboard", cfg.LeaderboardAddr,
 	)
 
-	hub := NewHub()
+	hub := wshub.NewHub()
 	go hub.Run()
 
 	go func() {
@@ -741,14 +664,7 @@ func runGateway() {
 			slog.Warn("websocket upgrade failed", "err", err)
 			return
 		}
-		client := &WSClient{
-			hub:  hub,
-			conn: conn,
-			send: make(chan []byte, 256),
-		}
-		hub.register <- client
-		go client.writePump()
-		go client.readPump()
+		hub.Serve(conn)
 	})
 
 	r.POST("/api/v1/auth/register", func(c *gin.Context) {
