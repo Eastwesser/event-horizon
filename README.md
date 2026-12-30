@@ -5,10 +5,10 @@
 [![Go Version](https://img.shields.io/badge/Go-1.25-blue.svg)](https://golang.org/)
 [![Docker](https://img.shields.io/badge/Docker-Compose%20%7C%20k3s-blue.svg)](https://docker.com/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Release-v1.1.3.9-brightgreen.svg)](https://github.com/Eastwesser/event-horizon)
+[![Status](https://img.shields.io/badge/Release-v1.1.4.0-brightgreen.svg)](https://github.com/Eastwesser/event-horizon)
 [![CI](https://img.shields.io/github/actions/workflow/status/Eastwesser/event-horizon/main.yml?branch=main&label=CI)](https://github.com/Eastwesser/event-horizon/actions)
 
-**Event Horizon v1.1.3.9** — Clean Architecture per service, gRPC mesh, NATS JetStream, OpenAPI gateway (`/api/v1`), observability (Prometheus / Grafana / Jaeger), React client with mobile-safe shells. One-command local deploy. 
+**Event Horizon v1.1.4.0** — Clean Architecture per service, gRPC mesh, NATS JetStream, OpenAPI gateway (`/api/v1`), observability (Prometheus / Grafana / Jaeger), React client with mobile-safe shells. One-command local deploy (`make ride-on`). 
 
 | | |
 |---|---|
@@ -19,7 +19,7 @@
 
 ---
 
-## 📦 Архитектура (актуально v1.1.3.9, 23.11.2026)
+## 📦 Архитектура (актуально v1.1.4.0, 30.12.2026)
 
 Схемы: [`EH_SCHEMAS.md`](confluence/architecture/EH_SCHEMAS.md) · Miro export: [`08.10.2026/miro/`](confluence/history/2026-10/08.10.2026/miro/) · stickers: [`MIRO_STICKERS_PASTE.md`](confluence/history/2026-10/08.10.2026/miro/MIRO_STICKERS_PASTE.md)
 
@@ -448,22 +448,31 @@ Backend & DevOps: Денис Матвеев (Eastwesser)
 
 BACKEND PATTERNS REVISION (+ future ideas): event_horizon/confluence/tech_debt/FUTURE_EVENT_HORIZON.md
 
-### Что нового в v1.1.3.9
+### Что нового в v1.1.4.0
 
-Мини-патч по **Auth UX** и **Frontend-инфраструктуре**. Улучшает пользовательский опыт на экранах входа/регистрации и подтягивает версии зависимостей.
+Патч **«Composer waves A–F»** (декабрь 2026): история, игры на мобиле, авторы, админ-инвентарь, документация сервисов — без смены контрактов магазина/Saga.
 
-**Auth UX**
-- **Глазик (показать/скрыть пароль)** — добавлен в поля ввода пароля на экранах `Login` и `Register`. Реализован через переиспользуемый компонент `PasswordInput`.
-- **Интеграция в поле** — иконка позиционирована *внутри* инпута (`absolute right-2`), текст не наезжает благодаря `pr-12`.
-- **Автозаполнение Email** — после успешной регистрации email пробрасывается на экран входа через `navigate('/login', { state: { email } })`. Пароль не передаётся из соображений безопасности.
+**Gateway & данные**
+- **slog** в gateway, legacy `log.Printf` оставлены закомментированными у замен.
+- **Inventory list DTO** — полные `attributes` для author/admin.
+- **Legacy `/api/*` rewrite** — вынесен в middleware + unit-тесты (P2-14).
+- **Admin inventory stats** — полный `by_author`, `distinct_author_ids`; одобрение заявки автора возвращает `role_refresh_required`.
 
-**Frontend (Chores)**
-- **Tailwind Update** — обновлены зависимости CSS-фреймворка (v.1.1.3.9).
-- **Рефакторинг `inputClass`** — вынесен в переиспользуемые стили для избежания дублирования в формах.
+**История & админка**
+- Вкладка **«Сводка»** на History, **admin history** по `user_id` (RBAC).
+- **ADMIN-INV-3** — группировка авторов по email (108 SKU → один автор), drill-down по клику.
 
-**Итог:** Auth-формы стали удобнее (видимость пароля + автозаполнение почты), зависимости обновлены. 
+**Frontend — игры & auth**
+- **2048 / Pancaker** — свайп вверх = submit; подсказка на мобиле.
+- **Flappy / Gears** — game loop на `requestAnimationFrame`.
+- **Author approve** — refresh JWT для своей сессии + refetch whoami (`P2-9`).
+- **Колокольчик** уведомлений в navbar (`NotificationBell`) — inbox API.
 
-P.S.: Sanitizing done for go-services matching dependabot vulnerability issues. 27.11.2026
+**Документация**
+- **Quick reference README** у микросервисов (роль, порты compose, gateway routes, `go run`).
+- OpenAPI: refresh после approve, поля inventory stats.
+
+**Итог:** удобнее мобильные рекорды, прозрачнее админ-статистика и онбординг авторов, проще онбординг по репозиторию. Предыдущий релиз **v1.1.3.9** — Auth UX (глазик, автозаполнение email, Tailwind).
 
 ---
 
