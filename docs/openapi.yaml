@@ -322,6 +322,8 @@ paths:
   /api/v1/auth/update-nickname:
     post:
       summary: Update user nickname
+      description: >
+        Persists nickname in Auth and best-effort syncs Profile via UpdatePublicProfile (scores unchanged).
       security:
         - BearerAuth: []
       requestBody:
@@ -1141,8 +1143,10 @@ paths:
                   type: string
                 price:
                   type: number
+                  description: Omit to leave unchanged; send 0 to set zero (optional field).
                 stock:
                   type: integer
+                  description: Omit to leave unchanged; send 0 to set zero (optional field).
                 attributes:
                   type: object
                 images:
