@@ -411,6 +411,19 @@ func (c *WSClient) writePump() {
 	}
 }
 
+const historyMaxListLimit = 10
+
+func historyListLimit(raw string) int {
+	limit, err := strconv.Atoi(raw)
+	if err != nil || limit <= 0 {
+		return historyMaxListLimit
+	}
+	if limit > historyMaxListLimit {
+		return historyMaxListLimit
+	}
+	return limit
+}
+
 func initTracer(ctx context.Context) (func(context.Context) error, error) {
 	endpoint := os.Getenv("JAEGER_ENDPOINT")
 	if endpoint == "" {
@@ -2170,8 +2183,11 @@ func runGateway() {
 	historyCB := newServiceBreaker("history", 64)
 
 	r.GET("/api/v1/history", middleware.RequireAuth(authClient), func(c *gin.Context) {
-		limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
+		limit := historyListLimit(c.DefaultQuery("limit", "10"))
 		offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+		if offset < 0 {
+			offset = 0
+		}
 		out, err := throughBreaker(historyCB, c, func() (any, error) {
 			return historyClient.ListEvents(c.Request.Context(), &historyPb.ListEventsRequest{
 				UserId:    middleware.UserID(c),
@@ -2188,6 +2204,39 @@ func runGateway() {
 		}
 		resp := out.(*historyPb.ListEventsResponse)
 		c.JSON(http.StatusOK, gin.H{"events": dto.HistoryEvents(resp.GetEvents()), "total": resp.GetTotal()})
+	})
+
+	r.GET("/api/v1/admin/history", middleware.RequireAuth(authClient), middleware.RequireRole(RoleAdmin), func(c *gin.Context) {
+		userID := strings.TrimSpace(c.Query("user_id"))
+		if userID == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "user_id required"})
+			return
+		}
+		limit := historyListLimit(c.DefaultQuery("limit", "10"))
+		offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+		if offset < 0 {
+			offset = 0
+		}
+		out, err := throughBreaker(historyCB, c, func() (any, error) {
+			return historyClient.ListEvents(c.Request.Context(), &historyPb.ListEventsRequest{
+				UserId:    userID,
+				EventType: c.Query("event_type"),
+				Limit:     int32(limit),
+				Offset:    int32(offset),
+			})
+		})
+		if err == circuit.ErrOpen {
+			return
+		}
+		if handleRPCError(c, err) {
+			return
+		}
+		resp := out.(*historyPb.ListEventsResponse)
+		c.JSON(http.StatusOK, gin.H{
+			"user_id": userID,
+			"events":  dto.HistoryEvents(resp.GetEvents()),
+			"total":   resp.GetTotal(),
+		})
 	})
 
 	// --- Analytics ---
