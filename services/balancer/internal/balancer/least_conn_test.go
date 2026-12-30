@@ -2,6 +2,8 @@ package balancer
 
 import (
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 )
@@ -145,5 +147,37 @@ func TestHealthyBackends(t *testing.T) {
 	lb.backends[1].Healthy.Store(false)
 	if got := lb.HealthyBackends(); got != 2 {
 		t.Fatalf("healthy=%d want 2", got)
+	}
+}
+
+func TestServeHTTP_RetriesOn5xx(t *testing.T) {
+	var hits atomic.Int32
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	t.Cleanup(bad.Close)
+
+	good := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	}))
+	t.Cleanup(good.Close)
+
+	lb := NewLeastConnBalancer([]string{bad.URL, good.URL}, testLogger())
+	// Bias selection toward the 502 backend first (least active conns).
+	lb.acquireConn(lb.backends[1])
+	t.Cleanup(func() { lb.releaseConn(lb.backends[1]) })
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	rec := httptest.NewRecorder()
+	lb.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d want 200 body=%q", rec.Code, rec.Body.String())
+	}
+	if hits.Load() < 2 {
+		t.Fatalf("hits=%d want at least 2 (retry after 502)", hits.Load())
 	}
 }

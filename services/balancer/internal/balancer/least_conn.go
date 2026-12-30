@@ -144,23 +144,49 @@ func (lb *LeastConnBalancer) HealthyBackends() int {
 func (lb *LeastConnBalancer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	metrics.RequestsTotal.Inc()
 
-	backend := lb.getLeastConnBackend()
-
-	if backend == nil {
-		w.Header().Set("Retry-After", "5")
-		http.Error(w, "No available backends", http.StatusServiceUnavailable)
+	if err := readAndReplaceBody(r); err != nil {
+		http.Error(w, "bad request body", http.StatusBadRequest)
 		return
 	}
 
-	active := lb.acquireConn(backend)
-	defer func() {
+	skip := make(map[*Backend]struct{})
+	attempts := maxProxyAttempts
+	if n := len(lb.backends); n > 0 && n < attempts {
+		attempts = n
+	}
+
+	var lastBackend *Backend
+	for attempt := 0; attempt < attempts; attempt++ {
+		backend := lb.getLeastConnBackendExcluding(skip)
+		if backend == nil {
+			break
+		}
+		skip[backend] = struct{}{}
+		lastBackend = backend
+
+		req, err := cloneRequest(r)
+		if err != nil {
+			http.Error(w, "request clone failed", http.StatusInternalServerError)
+			return
+		}
+
+		active := lb.acquireConn(backend)
+		rec := newRecordedResponse()
+		lb.log.Debug("proxying", "backend", backend.URL.Host, "method", req.Method, "path", req.URL.Path, "active", active, "attempt", attempt+1)
+		backend.Proxy.ServeHTTP(rec, req)
 		lb.releaseConn(backend)
-	}()
 
-	lb.log.Debug("proxying", "backend", backend.URL.Host, "method", r.Method, "path", r.URL.Path, "active", active)
+		if !shouldRetryStatus(rec.Code) || attempt == attempts-1 {
+			w.Header().Set("X-Balancer-Backend", backend.URL.Host)
+			copyRecorder(w, rec.Result())
+			return
+		}
+		lb.log.Warn("backend 5xx, retrying", "backend", backend.URL.Host, "status", rec.Code, "attempt", attempt+1)
+	}
 
-	// Response header (debug): which backend served the request.
-	w.Header().Set("X-Balancer-Backend", backend.URL.Host)
-
-	backend.Proxy.ServeHTTP(w, r)
+	w.Header().Set("Retry-After", "5")
+	if lastBackend != nil {
+		w.Header().Set("X-Balancer-Backend", lastBackend.URL.Host)
+	}
+	http.Error(w, "No available backends", http.StatusServiceUnavailable)
 }

@@ -20,6 +20,8 @@ Defaults in `internal/app/app.go`:
 
 Metrics: `METRICS_ADDR` default `:9098` (`/metrics`, `/health`, `/ready`).
 
+**Retry:** on **5xx** from a gateway backend, tries up to **3** other backends (least-conn, `getLeastConnBackendExcluding`). Request bodies are buffered for safe POST retries.
+
 ## Local rebuild
 
 ```bash
