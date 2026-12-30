@@ -19,6 +19,9 @@ type Config struct {
 	Endpoint    string // host:port, e.g. jaeger:4317
 	Environment string
 	Insecure    bool
+	// SampleRatio head sampling when OTEL_TRACES_SAMPLER is parentbased_traceidratio (default).
+	// Zero means SampleRatioFromEnv().
+	SampleRatio float64
 }
 
 // Init registers a global TracerProvider. Returns shutdown func (may be nil on failure).
@@ -43,8 +46,14 @@ func Init(ctx context.Context, cfg Config) (shutdown func(context.Context) error
 		return nil, fmt.Errorf("tracing exporter: %w", err)
 	}
 
+	ratio := cfg.SampleRatio
+	if ratio <= 0 {
+		ratio = SampleRatioFromEnv()
+	}
+
 	tp := sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(exporter),
+		sdktrace.WithSampler(samplerFromEnv(ratio)),
 		sdktrace.WithResource(resource.NewWithAttributes(
 			semconv.SchemaURL,
 			semconv.ServiceNameKey.String(cfg.ServiceName),

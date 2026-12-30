@@ -88,13 +88,8 @@ func (a *App) initCloser(_ context.Context) error {
 }
 
 func (a *App) initTracer(ctx context.Context) error {
-	endpoint := getenv("JAEGER_ENDPOINT", "localhost:4317")
-	shutdown, err := tracing.Init(ctx, tracing.Config{
-		ServiceName: "shop",
-		Endpoint:    endpoint,
-		Environment: getenv("ENVIRONMENT", "development"),
-		Insecure:    true,
-	})
+	cfg := tracing.ConfigForEnv("shop")
+	shutdown, err := tracing.Init(ctx, cfg)
 	if err != nil {
 		a.log.Warn("tracer init failed; continuing without OTLP", "err", err)
 		return nil

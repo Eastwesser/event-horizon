@@ -28,13 +28,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
-	"go.opentelemetry.io/otel/propagation"
-	"go.opentelemetry.io/otel/sdk/resource"
-	"go.opentelemetry.io/otel/sdk/trace"
-	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
@@ -47,6 +40,7 @@ import (
 	gamePb "github.com/Eastwesser/event-horizon/services/game/proto"
 	"github.com/Eastwesser/event-horizon/services/gateway/api"
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/cache"
+	"github.com/Eastwesser/event-horizon/platform/pkg/tracing"
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/circuit"
 	wshub "github.com/Eastwesser/event-horizon/services/gateway/internal/websocket"
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/client"
@@ -348,38 +342,9 @@ func historyListLimit(raw string) int {
 }
 
 func initTracer(ctx context.Context) (func(context.Context) error, error) {
-	endpoint := os.Getenv("JAEGER_ENDPOINT")
-	if endpoint == "" {
-		endpoint = "jaeger:4317" // ← для Docker используем имя контейнера
-	}
-	// log.Printf("🔄 Initializing Jaeger tracer with endpoint: %s", endpoint)
-	slog.Info("initializing Jaeger tracer", "endpoint", endpoint)
-
-	exporter, err := otlptracegrpc.New(ctx,
-		otlptracegrpc.WithEndpoint(endpoint),
-		otlptracegrpc.WithInsecure(),
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	tp := trace.NewTracerProvider(
-		trace.WithBatcher(exporter),
-		trace.WithResource(resource.NewWithAttributes(
-			semconv.SchemaURL,
-			semconv.ServiceNameKey.String("gateway"),
-			attribute.String("environment", "development"),
-		)),
-	)
-	otel.SetTracerProvider(tp)
-	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
-		propagation.TraceContext{},
-		propagation.Baggage{},
-	))
-
-	// log.Println("✅ Jaeger tracer initialized for Gateway")
-	slog.Info("Jaeger tracer initialized", "service", "gateway")
-	return tp.Shutdown, nil
+	cfg := tracing.ConfigForEnv("gateway")
+	slog.Info("initializing Jaeger tracer", "endpoint", cfg.Endpoint, "sample_ratio", cfg.SampleRatio)
+	return tracing.Init(ctx, cfg)
 }
 
 func runGateway() {

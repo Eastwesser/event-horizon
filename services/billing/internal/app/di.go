@@ -14,19 +14,13 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
-	"go.opentelemetry.io/otel/propagation"
-	"go.opentelemetry.io/otel/sdk/resource"
-	"go.opentelemetry.io/otel/sdk/trace"
-	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
 	"github.com/Eastwesser/event-horizon/pkg/migrator"
 	"github.com/Eastwesser/event-horizon/platform/pkg/closer"
 	"github.com/Eastwesser/event-horizon/platform/pkg/logger"
+	"github.com/Eastwesser/event-horizon/platform/pkg/tracing"
 	"github.com/Eastwesser/event-horizon/services/billing/internal/config"
 	"github.com/Eastwesser/event-horizon/services/billing/internal/handler"
 	"github.com/Eastwesser/event-horizon/services/billing/internal/interceptor"
@@ -100,35 +94,14 @@ func (a *App) initCloser(_ context.Context) error {
 }
 
 func (a *App) initTracer(ctx context.Context) error {
-	endpoint := getenv("JAEGER_ENDPOINT", "localhost:4317")
-	a.log.Info("initializing tracer", "endpoint", endpoint)
-
-	exporter, err := otlptracegrpc.New(ctx,
-		otlptracegrpc.WithEndpoint(endpoint),
-		otlptracegrpc.WithInsecure(),
-	)
+	cfg := tracing.ConfigForEnv("billing")
+	shutdown, err := tracing.Init(ctx, cfg)
 	if err != nil {
-		a.log.Warn("tracer exporter failed; continuing without OTLP", "err", err)
+		a.log.Warn("tracer init failed; continuing without OTLP", "err", err)
 		return nil
 	}
-
-	tp := trace.NewTracerProvider(
-		trace.WithBatcher(exporter),
-		trace.WithResource(resource.NewWithAttributes(
-			semconv.SchemaURL,
-			semconv.ServiceNameKey.String("billing"),
-			attribute.String("environment", "development"),
-		)),
-	)
-	otel.SetTracerProvider(tp)
-	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
-		propagation.TraceContext{},
-		propagation.Baggage{},
-	))
-	a.closer.AddNamed("otel tracer", func(ctx context.Context) error {
-		return tp.Shutdown(ctx)
-	})
-	a.log.Info("jaeger tracer ready")
+	a.closer.AddNamed("otel tracer", shutdown)
+	a.log.Info("jaeger tracer ready", "endpoint", cfg.Endpoint, "sample_ratio", cfg.SampleRatio)
 	return nil
 }
 
