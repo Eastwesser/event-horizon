@@ -15,6 +15,7 @@ import (
 	"github.com/Eastwesser/event-horizon/platform/pkg/kafka"
 	"github.com/Eastwesser/event-horizon/platform/pkg/logger"
 	"github.com/Eastwesser/event-horizon/platform/pkg/metrics"
+	"github.com/Eastwesser/event-horizon/platform/pkg/tracing"
 	"github.com/Eastwesser/event-horizon/services/fulfillment/internal/config"
 	"github.com/Eastwesser/event-horizon/services/fulfillment/internal/service"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -33,10 +34,17 @@ type App struct {
 }
 
 func New(ctx context.Context) (*App, error) {
-	_ = ctx
 	cfg := config.Load()
 	log := logger.NewFrom(getenv("LOG_LEVEL", "info"), getenv("LOG_FORMAT", "text"))
 	a := &App{cfg: cfg, log: log, closer: closer.New(log)}
+
+	traceCfg := tracing.ConfigForEnv("fulfillment")
+	if shutdown, err := tracing.Init(ctx, traceCfg); err != nil {
+		log.Warn("tracer init failed; continuing without OTLP", "err", err)
+	} else {
+		a.closer.AddNamed("otel tracer", shutdown)
+		log.Info("jaeger tracer ready", "endpoint", traceCfg.Endpoint, "sample_ratio", traceCfg.SampleRatio)
+	}
 
 	kcfg := kafka.LoadConfig()
 	if cfg.KafkaBrokers != "" {

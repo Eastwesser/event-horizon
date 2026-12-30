@@ -181,3 +181,35 @@ func TestServeHTTP_RetriesOn5xx(t *testing.T) {
 		t.Fatalf("hits=%d want at least 2 (retry after 502)", hits.Load())
 	}
 }
+
+func TestServeHTTP_RetriesOnProxyConnError(t *testing.T) {
+	var hits atomic.Int32
+	good := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	}))
+	t.Cleanup(good.Close)
+
+	lb := NewLeastConnBalancer([]string{"http://127.0.0.1:1", good.URL}, testLogger())
+	if len(lb.backends) != 2 {
+		t.Fatalf("backends=%d want 2", len(lb.backends))
+	}
+	// Prefer the refused backend first (least active conns).
+	lb.acquireConn(lb.backends[1])
+	t.Cleanup(func() { lb.releaseConn(lb.backends[1]) })
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	rec := httptest.NewRecorder()
+	lb.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%q want 200", rec.Code, rec.Body.String())
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("hits=%d want 1 on healthy backend after conn-error retry", hits.Load())
+	}
+	if got := rec.Header().Get("X-Balancer-Backend"); got == "127.0.0.1:1" {
+		t.Fatalf("X-Balancer-Backend=%q want healthy backend host", got)
+	}
+}

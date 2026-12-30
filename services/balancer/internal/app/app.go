@@ -10,6 +10,7 @@ import (
 
 	"github.com/Eastwesser/event-horizon/platform/pkg/closer"
 	"github.com/Eastwesser/event-horizon/platform/pkg/logger"
+	"github.com/Eastwesser/event-horizon/platform/pkg/tracing"
 	"github.com/Eastwesser/event-horizon/services/balancer/internal/balancer"
 	"github.com/Eastwesser/event-horizon/services/balancer/internal/metrics"
 )
@@ -42,6 +43,14 @@ func New(ctx context.Context) (*App, error) {
 	}
 	log := logger.NewFrom(level, format)
 	a := &App{log: log, closer: closer.New(log)}
+
+	traceCfg := tracing.ConfigForEnv("balancer")
+	if shutdown, err := tracing.Init(ctx, traceCfg); err != nil {
+		log.Warn("tracer init failed; continuing without OTLP", "err", err)
+	} else {
+		a.closer.AddNamed("otel tracer", shutdown)
+		log.Info("jaeger tracer ready", "endpoint", traceCfg.Endpoint, "sample_ratio", traceCfg.SampleRatio)
+	}
 
 	// Defaults use container port 8080 (compose publishes gateways as 8081–8083 on the host).
 	backends := []string{

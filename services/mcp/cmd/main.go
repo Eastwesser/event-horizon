@@ -11,6 +11,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
+	"github.com/Eastwesser/event-horizon/platform/pkg/tracing"
 	"github.com/Eastwesser/event-horizon/services/mcp/internal/config"
 	"github.com/Eastwesser/event-horizon/services/mcp/internal/natsx"
 	"github.com/Eastwesser/event-horizon/services/mcp/internal/pgxtool"
@@ -21,6 +22,14 @@ import (
 func main() {
 	cfg := config.Load()
 	ctx := context.Background()
+
+	traceCfg := tracing.ConfigForEnv("mcp")
+	if shutdown, err := tracing.Init(ctx, traceCfg); err != nil {
+		log.Printf("tracer init warn: %v", err)
+	} else {
+		defer func() { _ = shutdown(context.Background()) }()
+		log.Printf("jaeger tracer ready endpoint=%s sample_ratio=%v", traceCfg.Endpoint, traceCfg.SampleRatio)
+	}
 
 	prydwen := resolvePrydwen(cfg.PrydwenRoot)
 	idx, err := rag.EnsureIndex(prydwen, cfg.RAGIndexPath)
