@@ -1,4 +1,25 @@
-# 2. API GATEWAY SERVICE
+# Gateway service
+
+Single HTTP entry for the React app: Gin routes, JWT auth middleware, gRPC to backend services, NATS consumers, leaderboard WebSocket, OpenAPI `/docs`.
+
+## Quick reference
+
+| Who | URL | Notes |
+|-----|-----|--------|
+| Public API (via balancer) | `http://localhost:8079/api/v1/...` | `balancer` → 3× gateway |
+| Direct gateway (host debug) | `8081`, `8082`, `8083` → container `:8080` | compose port map |
+| Metrics (gateway-1) | `:9095` `/health` `/ready` | instances 9095–9097 |
+| OpenAPI | `GET /openapi.yaml`, `GET /docs` | basic auth via `DOCS_USER` |
+
+Backend addresses: `AUTH_ADDR`, `GAME_ADDR`, `BILLING_ADDR`, … — see `deployments/docker-compose.cluster.yml` `gateway` env block.
+
+```bash
+cd services/gateway && go run ./cmd/main.go
+```
+
+Cluster rebuild: `Dockerfile.gateway.bin`, image `eastwesser/gateway:latest`.
+
+---
 
 ```bash
 .

@@ -2,6 +2,10 @@
 
 Public author profiles (linked to auth `user_id`). Inventory stocking stays on Inventory gRPC.
 
+## Role
+
+Author onboarding (applications), verified profiles, and admin approve/reject. Approving an application updates Auth role to `author` (gateway orchestrates).
+
 ## Ports
 
 | | Host | Container |
@@ -11,12 +15,35 @@ Public author profiles (linked to auth `user_id`). Inventory stocking stays on I
 | Postgres | 5468 | 5432 |
 | Redis | 6387 | 6379 |
 
-## API (via gateway)
+## gRPC (`AuthorsService`)
 
-- `PUT /api/authors/me` — upsert own profile (auth)
-- `GET /api/authors/:user_id`
-- `GET /api/authors?limit=&offset=`
+Profiles: `UpsertProfile`, `GetAuthor`, `ListAuthors`, `GetMyAuthor`  
+Applications: `SubmitApplication`, `GetMyApplication`, `ListApplications`, `ApproveApplication`, `RejectApplication`, `RevertApplication`
+
+## HTTP (via gateway)
+
+- `PUT /api/v1/authors/me` — upsert own profile
+- `GET /api/v1/authors/:user_id`, `GET /api/v1/authors`
+- `POST /api/v1/authors/applications`, `GET /api/v1/authors/applications/me`
+- Admin: `GET /api/v1/authors/applications`, `POST .../approve`, `POST .../reject`
 
 ## Events
 
-Outbox → NATS `author.upserted`
+Outbox → NATS `author.upserted`; gateway publishes `author.application.approved` on approve.
+
+## Run locally
+
+```bash
+cd services/authors
+go run ./cmd/main.go
+```
+
+## Cluster rebuild
+
+```bash
+cd ~/event_horizon/services/authors
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o authors-service ./cmd/main.go
+cd ~/event_horizon
+docker build -f Dockerfile.authors.bin -t eastwesser/authors:latest .
+docker compose --env-file .env -f deployments/docker-compose.cluster.yml up -d authors
+```

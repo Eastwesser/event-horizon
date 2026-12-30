@@ -1,6 +1,21 @@
-# Billing Service 💰
+# Billing service
 
-Управление игровыми валютами: лампочки (за активность) и билетики (пассивный доход).
+In-game currencies: **lamps** (activity) and **tickets** (passive income). Double-entry ledger in Postgres; Redis cache for hot reads.
+
+## Quick reference
+
+| | Host (compose) | Container |
+|---|---|---|
+| gRPC | 50053 | 50053 |
+| Metrics `/health` `/ready` | 9093 | 9093 |
+| Postgres | 5462 | 5432 |
+| Redis (`redis-billing`) | 6381 | 6379 |
+
+**HTTP (via gateway):** `GET /api/v1/billing/balance`, `transactions`, `balance/all`.
+
+```bash
+cd services/billing && go run ./cmd/main.go
+```
 
 ## Структура
 services/billing/

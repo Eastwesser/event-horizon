@@ -1,4 +1,23 @@
-# 1. AUTH SERVICE
+# Auth service
+
+Registration, login, JWT access/refresh (Redis sessions), roles (`user` | `author` | `admin`), bcrypt cost 12.
+
+## Quick reference
+
+| | Host (compose) | Container |
+|---|---|---|
+| gRPC | 50051 | 50051 |
+| Metrics `/health` `/ready` | 9091 | 9091 |
+| Postgres | 5460 | 5432 |
+| Redis | 6379 | 6379 |
+
+**HTTP (via gateway):** `POST /api/v1/auth/register|login|refresh|logout`, `GET /api/v1/auth/whoami`, `POST /api/v1/auth/update-role` (admin).
+
+```bash
+cd services/auth && go run ./cmd/main.go
+```
+
+---
 
 ```text
 services/auth/

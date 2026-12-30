@@ -1,22 +1,51 @@
-Что такое Fulfillment в твоём проекте (сейчас)
-В твоём коде Fulfillment — это «эмулятор склада». Он получает событие «покупка оплачена» (purchase.paid), спит 10 секунд (типа «сборщик идёт по складу и ищет вашу карточку») и отправляет «заказ собран» (purchase.fulfilled).
+# Fulfillment service
 
-Зачем нужен Outbox в теории?
-В классическом микросервисе Outbox нужен, чтобы не потерять заказ. Если Fulfillment упал (например, OOM-killer убил процесс) в момент, когда он уже списал деньги, но ещё не отправил команду на реальный физический склад, — заказ потерян, деньги списаны, товар не поехал. Outbox гарантирует, что даже если сервис упал, при перезапуске он прочитает из БД «я не дошёл до склада» и доработает.
+Digital **warehouse stub**: listens for `purchase.paid`, waits `ASSEMBLE_DELAY_SEC` (default 10s), publishes `purchase.fulfilled`. No gRPC — NATS JetStream consumer + metrics HTTP only.
 
-Почему тебе это НЕ надо сейчас
-У тебя нет физического склада. Товар — это цифровая карточка в базе (inventory). Если Fulfillment упадёт, событие purchase.paid просто останется в NATS (у тебя Durable Consumer). Когда контейнер перезапустится, он заново прочитает это событие, поспит 10 секунд и выплюнет purchase.fulfilled. Никакой Outbox для этого не нужен — за тебя уже всё делает NATS JetStream.
+## Role
 
-Fulfillment идемпотентен на уровне заглушки. Если он дважды прочитает одно событие (из-за падения), он дважды отправит purchase.fulfilled. Но это не страшно: Shop (который ловит это событие и ставит fulfilled_at) просто обновит дату дважды, и Notification отправит колокольчик дважды (и то, там есть ON CONFLICT DO NOTHING по source_event). Никто не умрёт, деньги не задвоятся.
+Simulates assembly/shipping for merch purchases before Shop marks `fulfilled_at`. MVP uses in-memory delay, not an external WMS. Durability comes from JetStream (durable consumer), not a local outbox.
 
-Товар = карточка. В реальной жизни, если Fulfillment упал во время физической упаковки, нужен Outbox, чтобы бухгалтерия не потеряла заказ. У тебя «упаковка» — это просто time.Sleep(10s). Это не транзакционная операция с внешним миром.
+## Ports
 
-Когда Outbox тебе понадобится?
-Он понадобится только тогда, когда ты подключишь внешнее API (например, WMS «Складовка» или СДЭК). Потому что внешнее API — это сеть. Если сеть моргнула, заказ не ушёл, а ты уже сказал клиенту «куплено». Вот тогда тебе нужен Outbox (или Saga), чтобы гарантировать, что ты долбишь это внешнее API, пока оно не ответит «принято».
+| | Default |
+|---|---|
+| Metrics `/health` `/ready` | `9101` (`METRICS_PORT`) |
 
-Итог
-Ты прав на 100%. Оставляем Fulfillment как есть. Он работает, тесты проходят (TestHandlePurchasePaid_PublishesFulfilled), и он делает ровно то, что нужно MVP с цифровыми товарами.
+## Events
 
-Записываем в постмортем v1.1.3.5:
+| Direction | Subject |
+|---|---|
+| In | `purchase.paid` |
+| Out | `purchase.fulfilled` |
 
-P0-1 (Fulfillment Outbox) — Признано неактуальным для текущей архитектуры. Fulfillment — эмулятор сборки с time.After(10s). Заказ не теряется благодаря NATS Durable Consumer. Outbox будет внедрён только при подключении реального WMS API (когда появится физическая логистика).
+Env: `NATS_URL` (default `nats://localhost:4222`), `KAFKA_BROKERS` (optional, unused in MVP).
+
+## Run locally
+
+```bash
+cd services/fulfillment
+# Requires NATS with EVENTS stream (start nats-hub once per cluster).
+go run ./cmd/main.go
+```
+
+## Cluster rebuild
+
+```bash
+cd ~/event_horizon/services/fulfillment
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o fulfillment-service ./cmd/main.go
+cd ~/event_horizon
+docker build -f Dockerfile.fulfillment.bin -t eastwesser/fulfillment:latest .
+docker compose --env-file .env -f deployments/docker-compose.cluster.yml up -d fulfillment
+```
+
+## Tests
+
+```bash
+cd services/fulfillment
+go test ./...
+```
+
+## Design note (P0-1)
+
+Outbox here is **not** required for digital cards: replay via JetStream is enough. A transactional outbox becomes relevant only when integrating a real external WMS/shipping API.

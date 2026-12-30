@@ -1,6 +1,21 @@
-# 🛒 Shop Service — Магазин за билетики
+# Shop service
 
-Микросервис для покупки кастомизации и мерча за внутриигровую валюту (билетики).
+Catalog and purchases for skins/merch paid in **tickets** (Billing). Saga-style purchase flow; NATS `shop.purchased` / `purchase.paid`.
+
+## Quick reference
+
+| | Host (compose) | Container |
+|---|---|---|
+| gRPC | 50055 | 50055 |
+| Metrics `/health` `/ready` | 9095 | 9095 |
+| Postgres | 5465 | 5432 |
+| Redis (`redis-shop`) | 6383 | 6379 |
+
+**HTTP (via gateway):** `GET /api/v1/shop/items`, `POST /api/v1/shop/purchase`, `POST .../cancel`, `GET /api/v1/shop/inventory`.
+
+```bash
+cd services/shop && go run ./cmd/main.go
+```
 
 ---
 

@@ -1,4 +1,33 @@
-# игровая логика
+# Game service
+
+Move validation and persistence for mini-games (`SubmitScore`, per-game rules).
+
+## Role
+
+Anti-cheat-lite validation per game id, writes player bests to Postgres, emits `score.updated` for Profile/Leaderboard pipelines.
+
+## Ports
+
+| | Host (compose) | Container |
+|---|---|---|
+| gRPC | 50052 | 50052 |
+| Metrics `/health` `/ready` | 9092 | 9092 |
+| Postgres | 5461 | 5432 |
+| Redis (`redis-game`) | 6380 | 6379 |
+
+## HTTP (via gateway)
+
+- `POST /api/v1/game/submit`
+- `GET /api/v1/leaderboard` (delegates to Leaderboard gRPC)
+
+## Run locally
+
+```bash
+cd services/game
+go run ./cmd/main.go
+```
+
+---
 
 ```text
 services/game/

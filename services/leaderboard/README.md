@@ -1,6 +1,36 @@
-# звёздный поток данных
+# Leaderboard service
 
-# TREE
+Redis sorted sets per `game_id` + level; real-time rank via gateway WebSocket (ticket auth).
+
+## Role
+
+Authoritative high scores and ranks for mini-games. Game service validates moves; leaderboard stores tops and serves `GetLeaderboard` / `GetRank`.
+
+## Ports
+
+| | Host (compose) | Container |
+|---|---|---|
+| gRPC | 50054 | 50054 |
+| Metrics `/health` `/ready` | 9094 | 9094 |
+| Redis (`redis-leaderboard`) | 6382 | 6379 |
+| Postgres (fallback metadata) | 5463 | 5432 |
+
+## HTTP (via gateway)
+
+- `GET /api/v1/leaderboard?game_id=&level=&limit=`
+- `POST /api/v1/game/submit` — score pipeline (Game + Leaderboard + Billing)
+- `POST /api/v1/ws-ticket` + `WS /ws/leaderboard?ticket=` — live updates
+
+## Run locally
+
+```bash
+cd services/leaderboard
+go run ./cmd/main.go
+```
+
+---
+
+# TREE (legacy dev notes)
 
 ```text
 services/leaderboard/
