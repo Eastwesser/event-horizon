@@ -428,13 +428,20 @@ func (r *PostgresRepo) GetStats(ctx context.Context) (*model.Stats, error) {
 		stats.ByType[typ] = count
 	}
 
-	// Группировка по автору (топ 10)
+	err = r.db.QueryRowContext(ctx, `
+		SELECT COUNT(DISTINCT author_id) FROM inventory_items
+		WHERE deleted_at IS NULL AND author_id IS NOT NULL AND author_id <> ''
+	`).Scan(&stats.DistinctAuthors)
+	if err != nil {
+		return nil, err
+	}
+
+	// Группировка по автору (все UUID; дедуп по email — в gateway / админ UI)
 	rows, err = r.db.QueryContext(ctx, `
 		SELECT author_id, COUNT(*) FROM inventory_items
 		WHERE deleted_at IS NULL
 		GROUP BY author_id
 		ORDER BY COUNT(*) DESC
-		LIMIT 10
 	`)
 	if err != nil {
 		return nil, err

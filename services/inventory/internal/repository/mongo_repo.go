@@ -706,7 +706,28 @@ func (r *MongoRepo) GetStats(ctx context.Context) (*model.Stats, error) {
 		stats.ByType[row.ID] = row.Count
 	}
 
-	// 3. Группировка по автору (топ 10)
+	// Distinct authors (non-empty author_id)
+	pipelineDistinct := mongo.Pipeline{
+		{{Key: "$match", Value: bson.M{"deleted_at": nil, "author_id": bson.M{"$nin": []any{"", nil}}}}},
+		{{Key: "$group", Value: bson.D{{Key: "_id", Value: "$author_id"}}}},
+		{{Key: "$count", Value: "n"}},
+	}
+	curDistinct, err := r.collection.Aggregate(ctx, pipelineDistinct)
+	if err != nil {
+		return nil, err
+	}
+	defer curDistinct.Close(ctx)
+	var distinctRows []struct {
+		N int64 `bson:"n"`
+	}
+	if err := curDistinct.All(ctx, &distinctRows); err != nil {
+		return nil, err
+	}
+	if len(distinctRows) > 0 {
+		stats.DistinctAuthors = distinctRows[0].N
+	}
+
+	// 3. Группировка по автору (все UUID)
 	pipeline = mongo.Pipeline{
 		{{Key: "$match", Value: bson.M{"deleted_at": nil}}},
 		{{Key: "$group", Value: bson.D{
@@ -714,7 +735,6 @@ func (r *MongoRepo) GetStats(ctx context.Context) (*model.Stats, error) {
 			{Key: "count", Value: bson.D{{Key: "$sum", Value: 1}}},
 		}}},
 		{{Key: "$sort", Value: bson.D{{Key: "count", Value: -1}}}},
-		{{Key: "$limit", Value: 10}},
 	}
 
 	cursor, err = r.collection.Aggregate(ctx, pipeline)

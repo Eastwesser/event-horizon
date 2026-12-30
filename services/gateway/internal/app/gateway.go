@@ -2055,8 +2055,10 @@ func runGateway() {
 		}
 
 		c.JSON(http.StatusOK, gin.H{
-			"application": dto.AuthorApplication(resp.GetApplication()),
-			"author":      dto.Author(resp.GetAuthor()),
+			"application":           dto.AuthorApplication(resp.GetApplication()),
+			"author":                dto.Author(resp.GetAuthor()),
+			"role_updated_user_id":  userID,
+			"role_refresh_required": true,
 		})
 	})
 
@@ -2831,12 +2833,13 @@ func runGateway() {
 		}
 
 		c.JSON(http.StatusOK, gin.H{
-			"total_items":   resp.GetTotalItems(),
-			"total_stock":   resp.GetTotalStock(),
-			"by_type":       byType,
-			"by_author":     byAuthor,
-			"author_emails": authorEmails,
-			"top_expensive": topJSON,
+			"total_items":          resp.GetTotalItems(),
+			"total_stock":          resp.GetTotalStock(),
+			"by_type":              byType,
+			"by_author":            byAuthor,
+			"distinct_author_ids":  int64(len(byAuthor)),
+			"author_emails":        authorEmails,
+			"top_expensive":        topJSON,
 		})
 	})
 

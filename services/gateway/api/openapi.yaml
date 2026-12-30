@@ -1312,6 +1312,17 @@ paths:
                     type: object
                     additionalProperties:
                       type: integer
+                  distinct_author_ids:
+                    type: integer
+                    description: Distinct author_id values before email dedup in UI
+                  author_emails:
+                    type: object
+                    additionalProperties:
+                      type: string
+                  total_stock:
+                    type: integer
+                  top_expensive:
+                    type: array
         '401':
           description: Unauthorized
 
@@ -1595,6 +1606,15 @@ paths:
       responses:
         '200':
           description: application + author
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  application: { type: object }
+                  author: { type: object }
+                  role_updated_user_id: { type: string }
+                  role_refresh_required: { type: boolean }
         '400':
           description: Already reviewed or invalid
         '403':

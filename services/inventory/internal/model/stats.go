@@ -10,9 +10,10 @@ type TopItem struct {
 
 // Stats — статистика по товарам в инвентаре
 type Stats struct {
-	TotalItems   int64            `json:"total_items"`
-	ByType       map[string]int64 `json:"by_type"`
-	ByAuthor     map[string]int64 `json:"by_author"`
-	TotalStock   int64            `json:"total_stock"`
-	TopExpensive []*TopItem       `json:"top_expensive"`
+	TotalItems      int64            `json:"total_items"`
+	ByType          map[string]int64 `json:"by_type"`
+	ByAuthor        map[string]int64 `json:"by_author"`
+	DistinctAuthors int64            `json:"distinct_authors"`
+	TotalStock      int64            `json:"total_stock"`
+	TopExpensive    []*TopItem       `json:"top_expensive"`
 }
