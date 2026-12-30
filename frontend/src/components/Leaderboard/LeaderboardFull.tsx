@@ -40,7 +40,11 @@ export function LeaderboardFull() {
   const highlightRef = useRef<HTMLLIElement | null>(null);
 
   const paramGame = searchParams.get('game');
-  const paramLevel = Number(searchParams.get('level') || '1');
+  const paramLevelRaw = Number(searchParams.get('level') || '1');
+  const paramLevel =
+    isGameId(paramGame) && paramGame === 'flappy'
+      ? Math.min(3, Math.max(1, paramLevelRaw))
+      : paramLevelRaw;
   const highlightParam = searchParams.get('highlight') || searchParams.get('user_id') || '';
   const highlightUser =
     highlightParam === 'me' ? localStorage.getItem('userId') || '' : highlightParam;
@@ -59,10 +63,17 @@ export function LeaderboardFull() {
     if (Number.isFinite(paramLevel) && paramLevel >= 1) setSelectedLevel(paramLevel);
   }, [paramGame, paramLevel]);
 
+  const levelForFetch = selectedGame === 'flappy' ? selectedLevel : 1;
+
+  useEffect(() => {
+    if (selectedGame !== 'flappy' && selectedLevel !== 1) {
+      setSelectedLevel(1);
+    }
+  }, [selectedGame, selectedLevel]);
+
   useEffect(() => {
     setLoading(true);
-    // Product: single board per game (level=1). Multi-level Flappy UI is commented out.
-    getLeaderboard(selectedGame, 50, 1)
+    getLeaderboard(selectedGame, 50, levelForFetch)
       .then(({ data }) => {
         const raw = Array.isArray(data?.entries) ? data.entries : [];
         setEntries(
@@ -81,7 +92,7 @@ export function LeaderboardFull() {
         console.error('Failed to fetch leaderboard:', err);
         setLoading(false);
       });
-  }, [selectedGame, selectedLevel]);
+  }, [selectedGame, levelForFetch]);
 
   useEffect(() => {
     if (!highlightUser || loading) return;
@@ -117,7 +128,6 @@ export function LeaderboardFull() {
         ))}
       </div>
 
-      {/* Flappy levels 2–3 unused in product — keep single global board (level=1).
       {selectedGame === 'flappy' && (
         <div className="mb-4 flex flex-wrap gap-2">
           {[1, 2, 3].map((lvl) => (
@@ -131,7 +141,6 @@ export function LeaderboardFull() {
           ))}
         </div>
       )}
-      */}
 
       {loading ? (
         <div className="flex justify-center py-16">

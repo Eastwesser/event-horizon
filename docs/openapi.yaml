@@ -258,6 +258,30 @@ paths:
         '401':
           description: Unauthorized
 
+  /api/v1/feedback:
+    post:
+      summary: Submit in-app feedback (structured gateway log)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, maxLength: 2000 }
+                category: { type: string, maxLength: 64 }
+                contact_email: { type: string, maxLength: 254 }
+      responses:
+        '202':
+          description: Accepted
+        '400':
+          description: Validation error
+        '401':
+          description: Unauthorized
+
   /api/v1/auth/update-role:
     post:
       summary: Change a user's role (admin only)

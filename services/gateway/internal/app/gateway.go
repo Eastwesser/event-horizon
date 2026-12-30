@@ -781,6 +781,45 @@ func runGateway() {
 		c.JSON(http.StatusOK, gin.H{"success": true, "message": "logged out"})
 	})
 
+	r.POST("/api/v1/feedback", middleware.RequireAuth(authClient), func(c *gin.Context) {
+		var req struct {
+			Message      string `json:"message"`
+			Category     string `json:"category"`
+			ContactEmail string `json:"contact_email"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		msg := strings.TrimSpace(req.Message)
+		if msg == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "message is required"})
+			return
+		}
+		if len(msg) > 2000 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "message too long (max 2000)"})
+			return
+		}
+		cat := strings.TrimSpace(req.Category)
+		if len(cat) > 64 {
+			cat = cat[:64]
+		}
+		userID, _ := c.Get(middleware.CtxUserID)
+		email, _ := c.Get(middleware.CtxEmail)
+		contact := strings.TrimSpace(req.ContactEmail)
+		if len(contact) > 254 {
+			contact = contact[:254]
+		}
+		slog.Info("user feedback",
+			"user_id", userID,
+			"email", email,
+			"contact_email", contact,
+			"category", cat,
+			"message", msg,
+		)
+		c.JSON(http.StatusAccepted, gin.H{"status": "received"})
+	})
+
 	// Admin-only: change a user's role (user/author/admin).
 	r.POST("/api/v1/auth/update-role", middleware.RequireAuth(authClient), middleware.RequireRole(RoleAdmin), func(c *gin.Context) {
 		var req struct {

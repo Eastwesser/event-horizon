@@ -26,6 +26,7 @@ import { AuthorDashboard } from './components/Authors/AuthorDashboard';
 import { AnalyticsDashboard } from './components/Analytics/AnalyticsDashboard';
 import { HistoryPage } from './components/History/HistoryPage';
 import { AdminPage } from './components/Admin/AdminPage';
+import { FeedbackPage } from './components/Feedback/FeedbackPage';
 import { useEffect, useState } from 'react';
 import { getAccessToken, hydrateAuth } from './lib/auth';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -65,6 +66,10 @@ function App() {
           <Route
             path="/about"
             element={isAuthenticated ? <About /> : <Navigate to="/login" />}
+          />
+          <Route
+            path="/feedback"
+            element={isAuthenticated ? <FeedbackPage /> : <Navigate to="/login" />}
           />
           <Route 
             path="/game/hexagon" 

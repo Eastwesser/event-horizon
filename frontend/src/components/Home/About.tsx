@@ -59,6 +59,9 @@ export function About() {
         <Button variant="ghost" onClick={() => navigate('/shop')}>
           В магазин
         </Button>
+        <Button variant="ghost" onClick={() => navigate('/feedback')}>
+          Обратная связь
+        </Button>
         <Button
           variant="secondary"
           onClick={() =>
