@@ -472,6 +472,9 @@ BACKEND PATTERNS REVISION (+ future ideas): event_horizon/confluence/tech_debt/F
 - **Quick reference README** у микросервисов (роль, порты compose, gateway routes, `go run`).
 - OpenAPI: refresh после approve, поля inventory stats.
 
+**Маркетинг (Wave H)**
+- **SEO / Open Graph** — meta description, `og:*`, Twitter card, canonical; `robots.txt` + `sitemap.xml` на `vite build` (`VITE_SITE_URL` в `frontend/.env.example`).
+
 **Итог:** удобнее мобильные рекорды, прозрачнее админ-статистика и онбординг авторов, проще онбординг по репозиторию. Предыдущий релиз **v1.1.3.9** — Auth UX (глазик, автозаполнение email, Tailwind).
 
 ---
