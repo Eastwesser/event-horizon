@@ -363,8 +363,13 @@ Gateway слушает метрики внутри контейнера (`9095`,
 Unit-тесты (Week 2 Clean Architecture + testify):
 
 ```bash
-# 1. Полный деплой с новыми restart:
+# 1. Полный деплой (build + push образов + compose):
 make ride-on
+
+# 1b. Локально без push (IDEA-3; на слабой VM — light):
+make ride-on-local          # только deploy + smoke (без пересборки образов)
+make ride-on-local-build    # полная пересборка + fe-build (нужен запас RAM)
+make ride-on-dev            # deploy + npm run dev (Vite :5173)
 
 # 2. Гигиена (status + smoke + obs)
 make daily

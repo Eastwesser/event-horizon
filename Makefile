@@ -1,4 +1,4 @@
-.PHONY: up down logs ps clean migrate-all migrate-profile restart status deploy deploy-heavy deploy-full deploy-kafka stop-heavy wait-postgres test-all test-unit test-smoke test-k6 test-k6-purchase obs-check daily seed-admin seed-shop seed-themes seed-history seed-v110 seed-lb-demo seed-card-artists fe-build fe-preview
+.PHONY: up down logs ps clean migrate-all migrate-profile restart status deploy deploy-heavy deploy-full deploy-kafka stop-heavy wait-postgres test-all test-unit test-smoke test-k6 test-k6-purchase obs-check daily seed-admin seed-shop seed-themes seed-history seed-v110 seed-lb-demo seed-card-artists fe-build fe-preview ride-on-local ride-on-local-build ride-on-dev fuzz-smoke release-post
 
 # Always pass repo-root .env so ${JWT_SECRET} etc. substitute correctly.
 COMPOSE := docker compose --env-file .env -f deployments/docker-compose.cluster.yml
@@ -69,6 +69,35 @@ ride-on: build-all docker-build-all docker-push-all
 	@echo "🚀 All images built and pushed. Deploying..."
 	$(MAKE) deploy
 	@echo "✅ ALL SYSTEMS NOMINAL"
+
+# IDEA-3 light (small VM): deploy + smoke only — does not rebuild 15 images.
+ride-on-local: deploy test-smoke
+	@echo ""
+	@echo "✅ ALL SYSTEMS NOMINAL (light — no image rebuild)"
+	@echo "   API:  http://localhost:8079"
+	@echo "   SPA:  make fe-build && make fe-preview  |  HMR: make ride-on-dev"
+	@echo "   Heavy: make ride-on-local-build  |  push: make ride-on"
+
+# Heavy local: all bins + docker images + deploy + smoke + frontend (high RAM).
+ride-on-local-build: build-all docker-build-all deploy test-smoke fe-build
+	@echo ""
+	@echo "✅ ALL SYSTEMS NOMINAL (full local build, no registry push)"
+	@echo "   API:  http://localhost:8079"
+	@echo "   SPA:  make fe-preview   |   HMR: make ride-on-dev"
+
+# Deploy stack then run Vite dev server (foreground; Ctrl+C stops only frontend).
+ride-on-dev: deploy
+	@echo "✅ Stack deployed — Vite dev http://127.0.0.1:5173 (API → balancer :8079)"
+	cd frontend && npm run dev -- --host 127.0.0.1
+
+# SEC-TEST-2 slice: pure-Go path fuzz only (2s, optional on dev machines).
+fuzz-smoke:
+	@echo "Fuzzing legacyRewrittenPath (2s, low memory)..."
+	cd services/gateway && GOWORK=off go test ./internal/middleware/ -fuzz=FuzzLegacyAPIRewritePath -fuzztime=2s -count=1
+
+# PROD-MKT-3 slice: print X/Boosty-sized release blurb from README (dry-run).
+release-post:
+	@bash scripts/social/release_post.sh
 
 # Nginx entrypoint (балансирует 2 balancer'а)
 test-smoke:
