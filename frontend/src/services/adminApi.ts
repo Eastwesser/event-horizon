@@ -38,6 +38,8 @@ export interface InventoryStats {
   total_stock: number;
   by_type: Record<string, number>;
   by_author: Record<string, number>;
+  /** Distinct author_id values in inventory (before email merge). */
+  distinct_author_ids?: number;
   author_emails: Record<string, string>;
   top_expensive: TopExpensiveItem[];
 }

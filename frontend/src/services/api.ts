@@ -45,7 +45,7 @@ api.interceptors.request.use((config) => {
 
 let refreshPromise: Promise<string | null> | null = null;
 
-async function refreshAccessToken(): Promise<string | null> {
+export async function refreshAccessToken(): Promise<string | null> {
   const refresh = getRefreshToken();
   if (!refresh) return null;
   try {
@@ -61,10 +61,17 @@ async function refreshAccessToken(): Promise<string | null> {
       localStorage.setItem('role', data.role);
     }
     invalidateWhoamiCache();
+    window.dispatchEvent(new Event('roleRefresh'));
     return access;
   } catch {
     return null;
   }
+}
+
+/** Re-issue access JWT from refresh token (picks up DB role changes after admin approve). */
+export async function tryRefreshSessionRole(): Promise<boolean> {
+  const access = await refreshAccessToken();
+  return Boolean(access);
 }
 
 api.interceptors.response.use(

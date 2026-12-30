@@ -8,7 +8,8 @@ import { Spinner } from '../ui/Spinner';
 import { StatCard } from '../ui/StatCard';
 import { Icon } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
-import { inventoryApi } from '../../services/inventoryApi';
+import { inventoryApi, type InventoryItem } from '../../services/inventoryApi';
+import { groupAuthorsByEmail, type AuthorGroup } from './adminInventoryStatsMerge';
 
 function truncateId(id: string): string {
   if (id.length <= 12) return id;
@@ -90,7 +91,9 @@ export function AdminInventoryStats() {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedType, setSelectedType] = useState<string | null>(null);
-  const [typeItems, setTypeItems] = useState<any[]>([]);
+  const [typeItems, setTypeItems] = useState<InventoryItem[]>([]);
+  const [selectedAuthor, setSelectedAuthor] = useState<AuthorGroup | null>(null);
+  const [authorItems, setAuthorItems] = useState<InventoryItem[]>([]);
   const [loadingItems, setLoadingItems] = useState(false);
 
   const openTypeModal = async (type: string) => {
@@ -108,6 +111,32 @@ export function AdminInventoryStats() {
       setTypeItems(items);
     } catch (e) {
       console.error(e);
+    } finally {
+      setLoadingItems(false);
+    }
+  };
+
+  const openAuthorModal = async (group: AuthorGroup) => {
+    setSelectedAuthor(group);
+    setLoadingItems(true);
+    try {
+      const pages = await Promise.all(
+        group.authorIds.map((authorId) => inventoryApi.searchAllItems({ author_id: authorId })),
+      );
+      const seen = new Set<string>();
+      const items: InventoryItem[] = [];
+      for (const page of pages) {
+        for (const item of page.items ?? []) {
+          if (!item?.id || seen.has(item.id)) continue;
+          seen.add(item.id);
+          items.push(item);
+        }
+      }
+      items.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      setAuthorItems(items);
+    } catch (e) {
+      console.error(e);
+      setAuthorItems([]);
     } finally {
       setLoadingItems(false);
     }
@@ -145,7 +174,11 @@ export function AdminInventoryStats() {
       ])
     )
   ) : [];
-  const byAuthor = stats ? sortedEntries(stats.by_author) : [];
+  const authorGroups = stats
+    ? groupAuthorsByEmail(stats.by_author, stats.author_emails ?? {})
+    : [];
+  const byAuthor: [string, number][] = authorGroups.map((g) => [g.label, g.count]);
+  const distinctAuthors = authorGroups.length;
   const isEmpty =
     !!stats &&
     stats.total_items === 0 &&
@@ -193,9 +226,14 @@ export function AdminInventoryStats() {
               tone="indigo"
             />
             <StatCard
-              value={Object.keys(stats.by_author).length}
+              value={distinctAuthors}
               label="Авторов"
               tone="cyan"
+              sub={
+                stats.distinct_author_ids != null && stats.distinct_author_ids !== distinctAuthors
+                  ? `${stats.distinct_author_ids} UUID → ${distinctAuthors} по email`
+                  : undefined
+              }
             />
           </div>
 
@@ -218,18 +256,23 @@ export function AdminInventoryStats() {
               title="По автору"
               entries={byAuthor}
               renderKey={(key) => {
-                const email = stats.author_emails[key];
-                if (email) {
-                  return (
-                    <span title={key}>
-                      {email}
-                    </span>
-                  );
-                }
+                const group = authorGroups.find((g) => g.label === key);
+                const title =
+                  group && group.authorIds.length > 1
+                    ? group.authorIds.join(', ')
+                    : group?.authorIds[0] ?? key;
+                const showHud = !key.includes('@');
                 return (
-                  <span className="font-hud" title={key}>
-                    {truncateId(key)}
-                  </span>
+                  <button
+                    type="button"
+                    title={title}
+                    onClick={() => {
+                      if (group) void openAuthorModal(group);
+                    }}
+                    className="hover:text-horizon-cyan hover:underline text-left min-w-0 truncate"
+                  >
+                    {showHud ? <span className="font-hud">{truncateId(key)}</span> : key}
+                  </button>
                 );
               }}
             />
@@ -260,7 +303,31 @@ export function AdminInventoryStats() {
             </ul>
           )}
         </Modal>
-      )}  
+      )}
+
+      {selectedAuthor !== null && (
+        <Modal
+          open
+          onClose={() => setSelectedAuthor(null)}
+          title={`Товары автора: ${selectedAuthor.label}`}
+          className="max-w-2xl"
+        >
+          {loadingItems ? (
+            <Spinner />
+          ) : authorItems.length === 0 ? (
+            <p className="text-text-secondary">Товары не найдены</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {authorItems.map((item) => (
+                <li key={item.id} className="border-b border-white/10 pb-2 flex justify-between gap-3">
+                  <span className="min-w-0 truncate">{item.name}</span>
+                  <Badge tone="indigo">{item.type || '—'}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Modal>
+      )}
     </div>
   );
 }

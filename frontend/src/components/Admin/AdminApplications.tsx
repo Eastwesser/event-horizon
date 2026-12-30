@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { adminApi, type AuthorApplication, type ApplicationStatusFilter } from '../../services/adminApi';
+import { tryRefreshSessionRole } from '../../services/api';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -76,14 +77,20 @@ export function AdminApplications() {
 
   const approve = async (app: AuthorApplication) => {
     const ok = window.confirm(
-      `Одобрить заявку ${app.display_name} (${app.contact_email})?\n\nРоль станет author. Пользователю может понадобиться re-login.`,
+      `Одобрить заявку ${app.display_name} (${app.contact_email})?\n\nРоль в БД станет author. Сессия обновится автоматически у этого пользователя при следующем refresh токена; если это вы — сразу после одобрения.`,
     );
     if (!ok) return;
     setBusyId(app.id);
     setFlash('');
     try {
       await adminApi.approveApplication(app.id);
-      setFlash(`Одобрено: ${app.display_name}`);
+      const selfId = localStorage.getItem('userId') || '';
+      let roleNote = '';
+      if (selfId && app.user_id === selfId) {
+        const refreshed = await tryRefreshSessionRole();
+        roleNote = refreshed ? ' Роль author применена в этой сессии.' : ' Войдите снова, чтобы увидеть меню автора.';
+      }
+      setFlash(`Одобрено: ${app.display_name}.${roleNote}`);
       await load();
     } catch (err: unknown) {
       const msg =

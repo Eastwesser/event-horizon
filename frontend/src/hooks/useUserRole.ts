@@ -47,15 +47,21 @@ export function useUserRole() {
   const [loading, setLoading] = useState(!getWhoamiCache().role);
 
   useEffect(() => {
-    const onAuthChange = () => {
+    const refetchRole = () => {
       invalidateWhoamiCache();
       if (!localStorage.getItem('accessToken')) {
         setRole('user');
         setLoading(false);
+        return;
       }
+      void fetchWhoamiOnce().then((r) => setRole(r));
     };
-    window.addEventListener('authChange', onAuthChange);
-    return () => window.removeEventListener('authChange', onAuthChange);
+    window.addEventListener('authChange', refetchRole);
+    window.addEventListener('roleRefresh', refetchRole);
+    return () => {
+      window.removeEventListener('authChange', refetchRole);
+      window.removeEventListener('roleRefresh', refetchRole);
+    };
   }, []);
 
   useEffect(() => {
