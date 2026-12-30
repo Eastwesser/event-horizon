@@ -34,3 +34,5 @@ func (r *CanPurchaseMerchRequest) Validate() error {
 	}
 	return nil
 }
+
+func (*GetCommerceMetricsRequest) Validate() error { return nil }

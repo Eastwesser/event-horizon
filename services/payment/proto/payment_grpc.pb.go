@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.3.0
 // - protoc             v4.25.1
-// source: payment.proto
+// source: proto/payment.proto
 
 package payment
 
@@ -25,6 +25,7 @@ const (
 	PaymentService_CanPurchaseMerch_FullMethodName   = "/payment.PaymentService/CanPurchaseMerch"
 	PaymentService_GrantSubscription_FullMethodName  = "/payment.PaymentService/GrantSubscription"
 	PaymentService_RevokeSubscription_FullMethodName = "/payment.PaymentService/RevokeSubscription"
+	PaymentService_GetCommerceMetrics_FullMethodName = "/payment.PaymentService/GetCommerceMetrics"
 )
 
 // PaymentServiceClient is the client API for PaymentService service.
@@ -37,6 +38,7 @@ type PaymentServiceClient interface {
 	CanPurchaseMerch(ctx context.Context, in *CanPurchaseMerchRequest, opts ...grpc.CallOption) (*CanPurchaseMerchResponse, error)
 	GrantSubscription(ctx context.Context, in *GrantSubscriptionRequest, opts ...grpc.CallOption) (*GrantSubscriptionResponse, error)
 	RevokeSubscription(ctx context.Context, in *RevokeSubscriptionRequest, opts ...grpc.CallOption) (*RevokeSubscriptionResponse, error)
+	GetCommerceMetrics(ctx context.Context, in *GetCommerceMetricsRequest, opts ...grpc.CallOption) (*GetCommerceMetricsResponse, error)
 }
 
 type paymentServiceClient struct {
@@ -101,6 +103,15 @@ func (c *paymentServiceClient) RevokeSubscription(ctx context.Context, in *Revok
 	return out, nil
 }
 
+func (c *paymentServiceClient) GetCommerceMetrics(ctx context.Context, in *GetCommerceMetricsRequest, opts ...grpc.CallOption) (*GetCommerceMetricsResponse, error) {
+	out := new(GetCommerceMetricsResponse)
+	err := c.cc.Invoke(ctx, PaymentService_GetCommerceMetrics_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PaymentServiceServer is the server API for PaymentService service.
 // All implementations must embed UnimplementedPaymentServiceServer
 // for forward compatibility
@@ -111,6 +122,7 @@ type PaymentServiceServer interface {
 	CanPurchaseMerch(context.Context, *CanPurchaseMerchRequest) (*CanPurchaseMerchResponse, error)
 	GrantSubscription(context.Context, *GrantSubscriptionRequest) (*GrantSubscriptionResponse, error)
 	RevokeSubscription(context.Context, *RevokeSubscriptionRequest) (*RevokeSubscriptionResponse, error)
+	GetCommerceMetrics(context.Context, *GetCommerceMetricsRequest) (*GetCommerceMetricsResponse, error)
 	mustEmbedUnimplementedPaymentServiceServer()
 }
 
@@ -135,6 +147,9 @@ func (UnimplementedPaymentServiceServer) GrantSubscription(context.Context, *Gra
 }
 func (UnimplementedPaymentServiceServer) RevokeSubscription(context.Context, *RevokeSubscriptionRequest) (*RevokeSubscriptionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RevokeSubscription not implemented")
+}
+func (UnimplementedPaymentServiceServer) GetCommerceMetrics(context.Context, *GetCommerceMetricsRequest) (*GetCommerceMetricsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetCommerceMetrics not implemented")
 }
 func (UnimplementedPaymentServiceServer) mustEmbedUnimplementedPaymentServiceServer() {}
 
@@ -257,6 +272,24 @@ func _PaymentService_RevokeSubscription_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PaymentService_GetCommerceMetrics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCommerceMetricsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).GetCommerceMetrics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_GetCommerceMetrics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).GetCommerceMetrics(ctx, req.(*GetCommerceMetricsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PaymentService_ServiceDesc is the grpc.ServiceDesc for PaymentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -288,7 +321,11 @@ var PaymentService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "RevokeSubscription",
 			Handler:    _PaymentService_RevokeSubscription_Handler,
 		},
+		{
+			MethodName: "GetCommerceMetrics",
+			Handler:    _PaymentService_GetCommerceMetrics_Handler,
+		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "payment.proto",
+	Metadata: "proto/payment.proto",
 }

@@ -136,6 +136,7 @@ export type FeedbackPayload = {
   message: string;
   category?: string;
   contact_email?: string;
+  rating?: number;
 };
 
 export const submitFeedback = (body: FeedbackPayload) =>

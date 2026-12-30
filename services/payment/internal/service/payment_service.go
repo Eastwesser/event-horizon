@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Eastwesser/event-horizon/services/payment/internal/model"
+	"github.com/Eastwesser/event-horizon/services/payment/internal/repository"
 )
 
 // PaymentStore is the PostgreSQL port.
@@ -19,6 +20,7 @@ type PaymentStore interface {
 	GetActiveSubscription(ctx context.Context, userID string) (*model.Subscription, error)
 	CreateSubscription(ctx context.Context, sub *model.Subscription) error
 	RevokeSubscription(ctx context.Context, userID string) error
+	CommerceTotals(ctx context.Context) (repository.CommerceTotals, error)
 }
 
 // SubscriptionCache is the Redis port.
@@ -189,4 +191,8 @@ func (s *PaymentService) RevokeSubscription(ctx context.Context, userID string) 
 		_ = s.cache.DeleteSubscription(ctx, userID) // нужно добавить этот метод в кэш
 	}
 	return nil
+}
+
+func (s *PaymentService) GetCommerceMetrics(ctx context.Context) (repository.CommerceTotals, error) {
+	return s.repo.CommerceTotals(ctx)
 }

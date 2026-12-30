@@ -13,6 +13,7 @@ service PaymentService {
   rpc CanPurchaseMerch(CanPurchaseMerchRequest) returns (CanPurchaseMerchResponse);
   rpc GrantSubscription(GrantSubscriptionRequest) returns (GrantSubscriptionResponse);
   rpc RevokeSubscription(RevokeSubscriptionRequest) returns (RevokeSubscriptionResponse);
+  rpc GetCommerceMetrics(GetCommerceMetricsRequest) returns (GetCommerceMetricsResponse);
 }
 
 message CreateCheckoutRequest {
@@ -84,4 +85,14 @@ message RevokeSubscriptionRequest {
 message RevokeSubscriptionResponse {
   bool success = 1;
   string message = 2;
+}
+
+message GetCommerceMetricsRequest {}
+
+message GetCommerceMetricsResponse {
+  int64 total_revenue_rub = 1;
+  int32 paying_users = 2;
+  int32 completed_payments = 3;
+  // Average rubles per user with at least one completed payment (LTV proxy for subscriptions).
+  int32 avg_revenue_per_payer_rub = 4;
 }

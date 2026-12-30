@@ -39,6 +39,9 @@ type Config struct {
 	// Empty password hides both routes (404).
 	DocsUser     string
 	DocsPassword string
+
+	// Optional Slack/Discord incoming webhook for POST /api/v1/feedback (PROD-FEEDBACK-3).
+	FeedbackWebhookURL string
 }
 
 func Load() *Config {
@@ -64,6 +67,7 @@ func Load() *Config {
 		UploadMaxBytes:       getEnvInt64("UPLOAD_MAX_BYTES", 2<<20), // 2 MiB
 		DocsUser:             getEnv("DOCS_USER", "docs"),
 		DocsPassword:         getEnv("DOCS_PASSWORD", ""),
+		FeedbackWebhookURL:   getEnv("FEEDBACK_WEBHOOK_URL", ""),
 	}
 }
 

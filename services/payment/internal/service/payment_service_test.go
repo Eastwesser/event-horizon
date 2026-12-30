@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Eastwesser/event-horizon/services/payment/internal/model"
+	"github.com/Eastwesser/event-horizon/services/payment/internal/repository"
 )
 
 type mockPayStore struct {
@@ -164,6 +165,10 @@ func TestNew_DefaultSubscriptionDays(t *testing.T) {
 // GRANT SUBSCRIPTION 
 func (m *mockPayStore) CreateSubscription(_ context.Context, sub *model.Subscription) error {
 	return m.createSubErr
+}
+
+func (m *mockPayStore) CommerceTotals(context.Context) (repository.CommerceTotals, error) {
+	return repository.CommerceTotals{}, nil
 }
 
 func (m *mockPayStore) RevokeSubscription(_ context.Context, userID string) error {

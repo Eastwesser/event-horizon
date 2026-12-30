@@ -42,6 +42,7 @@ import (
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/cache"
 	"github.com/Eastwesser/event-horizon/platform/pkg/tracing"
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/circuit"
+	gwfeedback "github.com/Eastwesser/event-horizon/services/gateway/internal/feedback"
 	wshub "github.com/Eastwesser/event-horizon/services/gateway/internal/websocket"
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/client"
 	"github.com/Eastwesser/event-horizon/services/gateway/internal/config"
@@ -786,6 +787,7 @@ func runGateway() {
 			Message      string `json:"message"`
 			Category     string `json:"category"`
 			ContactEmail string `json:"contact_email"`
+			Rating       int    `json:"rating"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -804,8 +806,17 @@ func runGateway() {
 		if len(cat) > 64 {
 			cat = cat[:64]
 		}
+		rating := req.Rating
+		if rating < 0 {
+			rating = 0
+		}
+		if rating > 5 {
+			rating = 5
+		}
 		userID, _ := c.Get(middleware.CtxUserID)
 		email, _ := c.Get(middleware.CtxEmail)
+		uid, _ := userID.(string)
+		mail, _ := email.(string)
 		contact := strings.TrimSpace(req.ContactEmail)
 		if len(contact) > 254 {
 			contact = contact[:254]
@@ -815,8 +826,10 @@ func runGateway() {
 			"email", email,
 			"contact_email", contact,
 			"category", cat,
+			"rating", rating,
 			"message", msg,
 		)
+		gwfeedback.NotifyWebhook(cfg.FeedbackWebhookURL, gwfeedback.FormatWebhookText(uid, mail, cat, rating, msg))
 		c.JSON(http.StatusAccepted, gin.H{"status": "received"})
 	})
 
@@ -2220,6 +2233,38 @@ func runGateway() {
 			"cohort_day":  resp.GetCohortDay(),
 			"cohort_size": resp.GetCohortSize(),
 			"points":      dto.RetentionPoints(resp.GetPoints()),
+		})
+	})
+
+	r.GET("/api/v1/admin/metrics/commerce", middleware.RequireAuth(authClient), middleware.RequireRole(RoleAdmin), func(c *gin.Context) {
+		mauDays, _ := strconv.Atoi(c.DefaultQuery("mau_days", "30"))
+		out, err := throughBreaker(paymentCB, c, func() (any, error) {
+			return paymentClient.GetCommerceMetrics(c.Request.Context(), &paymentPb.GetCommerceMetricsRequest{})
+		})
+		if err == circuit.ErrOpen {
+			return
+		}
+		if handleRPCError(c, err) {
+			return
+		}
+		metrics := out.(*paymentPb.GetCommerceMetricsResponse)
+		var arpuPerMau int32
+		mauOut, mauErr := throughBreaker(analyticsCB, c, func() (any, error) {
+			return analyticsClient.GetMAU(c.Request.Context(), &analyticsPb.GetMAURequest{Days: int32(mauDays)})
+		})
+		if mauErr == nil && mauOut != nil {
+			if mauResp, ok := mauOut.(*analyticsPb.GetMAUResponse); ok && mauResp.GetMau() > 0 {
+				arpuPerMau = int32(metrics.GetTotalRevenueRub() / int64(mauResp.GetMau()))
+			}
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"total_revenue_rub":           metrics.GetTotalRevenueRub(),
+			"paying_users":                metrics.GetPayingUsers(),
+			"completed_payments":          metrics.GetCompletedPayments(),
+			"avg_revenue_per_payer_rub":   metrics.GetAvgRevenuePerPayerRub(),
+			"ltv_proxy_per_payer_rub":     metrics.GetAvgRevenuePerPayerRub(),
+			"arpu_per_mau_rub":            arpuPerMau,
+			"mau_window_days":             mauDays,
 		})
 	})
 

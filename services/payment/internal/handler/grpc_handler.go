@@ -93,6 +93,19 @@ func (h *GRPCHandler) RevokeSubscription(ctx context.Context, req *pb.RevokeSubs
 	}, nil
 }
 
+func (h *GRPCHandler) GetCommerceMetrics(ctx context.Context, _ *pb.GetCommerceMetricsRequest) (*pb.GetCommerceMetricsResponse, error) {
+	totals, err := h.svc.GetCommerceMetrics(ctx)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return &pb.GetCommerceMetricsResponse{
+		TotalRevenueRub:         totals.TotalRevenueRub,
+		PayingUsers:             totals.PayingUsers,
+		CompletedPayments:       totals.CompletedPayments,
+		AvgRevenuePerPayerRub:   totals.AvgRevenuePerPayerRub,
+	}, nil
+}
+
 func mapErr(err error) error {
 	switch {
 	case errors.Is(err, model.ErrNotFound):

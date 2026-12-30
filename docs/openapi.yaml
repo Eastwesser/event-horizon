@@ -274,6 +274,7 @@ paths:
                 message: { type: string, maxLength: 2000 }
                 category: { type: string, maxLength: 64 }
                 contact_email: { type: string, maxLength: 254 }
+                rating: { type: integer, minimum: 0, maximum: 5, description: Optional satisfaction 1-5 }
       responses:
         '202':
           description: Accepted
@@ -281,6 +282,23 @@ paths:
           description: Validation error
         '401':
           description: Unauthorized
+
+  /api/v1/admin/metrics/commerce:
+    get:
+      summary: Subscription revenue, payers, ARPU/LTV proxy (admin)
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: mau_days
+          schema: { type: integer, default: 30 }
+      responses:
+        '200':
+          description: Commerce metrics
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
 
   /api/v1/auth/update-role:
     post:

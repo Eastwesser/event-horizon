@@ -22,6 +22,12 @@ export function AnalyticsDashboard() {
     cohort_size: number;
     points: RetentionPoint[];
   } | null>(null);
+  const [commerce, setCommerce] = useState<{
+    total_revenue_rub: number;
+    paying_users: number;
+    avg_revenue_per_payer_rub: number;
+    arpu_per_mau_rub: number;
+  } | null>(null);
 
   const [days, setDays] = useState(30);
   const [loading, setLoading] = useState(true);
@@ -36,14 +42,16 @@ export function AnalyticsDashboard() {
     setLoading(true);
     setError('');
     try {
-      const [dauData, mauData, retentionData] = await Promise.all([
+      const [dauData, mauData, retentionData, commerceData] = await Promise.all([
         analyticsApi.dau(days),
         analyticsApi.mau(days),
         analyticsApi.retention(7, 7),
+        analyticsApi.commerce(days),
       ]);
       setDauDays(dauData.days || []);
       setMau(mauData);
       setRetention(retentionData);
+      setCommerce(commerceData);
     } catch (err: unknown) {
       const status = (err as { response?: { status?: number } })?.response?.status;
       if (status === 403) {
@@ -132,6 +140,28 @@ export function AnalyticsDashboard() {
         </div>
       ) : (
         <div className="flex flex-col gap-6">
+          {commerce && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Card className="p-4">
+                <p className="text-xs text-text-muted">Выручка (₽), completed</p>
+                <p className="font-display text-2xl text-text-primary">{commerce.total_revenue_rub}</p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs text-text-muted">Платящие пользователи</p>
+                <p className="font-display text-2xl text-text-primary">{commerce.paying_users}</p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs text-text-muted">LTV proxy / плательщик (₽)</p>
+                <p className="font-display text-2xl text-text-primary">
+                  {commerce.avg_revenue_per_payer_rub}
+                </p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs text-text-muted">ARPU / MAU (₽)</p>
+                <p className="font-display text-2xl text-text-primary">{commerce.arpu_per_mau_rub}</p>
+              </Card>
+            </div>
+          )}
           <Card>
             <h2 className="mb-3 font-display text-lg font-semibold text-text-primary">
               MAU — месячные активные пользователи

@@ -17,6 +17,7 @@ export function FeedbackPage() {
   const [category, setCategory] = useState<string>('idea');
   const [message, setMessage] = useState('');
   const [contactEmail, setContactEmail] = useState('');
+  const [rating, setRating] = useState(0);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
@@ -35,6 +36,7 @@ export function FeedbackPage() {
         message: text,
         category,
         contact_email: contactEmail.trim() || undefined,
+        rating: rating >= 1 && rating <= 5 ? rating : undefined,
       });
       setDone(true);
     } catch {
@@ -71,6 +73,27 @@ export function FeedbackPage() {
                 </option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <p className="mb-2 text-sm text-text-muted">Насколько вам нравится Event Horizon?</p>
+            <div className="mb-4 flex gap-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`rounded-md border px-3 py-1 text-sm ${
+                    rating === n
+                      ? 'border-horizon-gold bg-horizon-gold/20 text-horizon-gold'
+                      : 'border-white/10 text-text-secondary hover:border-white/20'
+                  }`}
+                  onClick={() => setRating(n)}
+                  aria-label={`Оценка ${n}`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div>

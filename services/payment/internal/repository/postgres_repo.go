@@ -18,6 +18,13 @@ type PostgresRepo struct {
 	db *pgxpool.Pool
 }
 
+type CommerceTotals struct {
+	TotalRevenueRub      int64
+	PayingUsers          int32
+	CompletedPayments    int32
+	AvgRevenuePerPayerRub int32
+}
+
 func NewPostgresRepo(db *pgxpool.Pool) *PostgresRepo {
 	return &PostgresRepo{db: db}
 }
@@ -188,4 +195,24 @@ func (r *PostgresRepo) RevokeSubscription(ctx context.Context, userID string) er
 		userID, model.StatusExpired, model.StatusActive,
 	)
 	return err
+}
+
+func (r *PostgresRepo) CommerceTotals(ctx context.Context) (CommerceTotals, error) {
+	var out CommerceTotals
+	err := r.db.QueryRow(ctx, `
+		SELECT
+			COALESCE(SUM(amount_rub), 0)::bigint,
+			COUNT(DISTINCT user_id)::int,
+			COUNT(*)::int
+		FROM payments
+		WHERE status = $1`,
+		model.StatusCompleted,
+	).Scan(&out.TotalRevenueRub, &out.PayingUsers, &out.CompletedPayments)
+	if err != nil {
+		return out, err
+	}
+	if out.PayingUsers > 0 {
+		out.AvgRevenuePerPayerRub = int32(out.TotalRevenueRub / int64(out.PayingUsers))
+	}
+	return out, nil
 }
