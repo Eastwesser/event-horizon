@@ -102,10 +102,19 @@ export const InventoryPage: React.FC = () => {
   }, [type, priceMin, priceMax]);
 
   const sorted = useMemo(() => {
-    const mapped = allItems.map((it) => ({
-      ...it,
-      price_tickets: it.price,
-    }));
+    const mapped = allItems.map((it) => {
+      const gid =
+        typeof it.game_id === 'string'
+          ? it.game_id
+          : typeof it.attributes?.game_id === 'string'
+            ? it.attributes.game_id
+            : undefined;
+      return {
+        ...it,
+        game_id: gid,
+        price_tickets: it.price,
+      };
+    });
     const filtered = filterCatalogItems(mapped, {
       query: q,
       inStock,

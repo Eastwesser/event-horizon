@@ -2,7 +2,7 @@ import api from './api';
 
 export interface InventoryItem {
   category: string;
-  game_id: unknown;
+  game_id?: string;
   id: string;
   author_id: string;
   type: string;

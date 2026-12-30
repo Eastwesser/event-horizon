@@ -17,6 +17,7 @@ import {
   type ProfileAchievement,
 } from '../../lib/achievements';
 import { setNickname } from '../../lib/nickname';
+import { useNickname } from '../../hooks/useNickname';
 import { getAvatarUrl, setAvatarUrl } from '../../lib/avatar';
 import { InventoryImageUrlField } from '../Inventory/InventoryImageUrlField';
 
@@ -47,6 +48,7 @@ export function Profile() {
   const email = localStorage.getItem('userEmail') || 'unknown@example.com';
   const userId = localStorage.getItem('userId') || '';
   const nicknameKey = `nickname_${userId}`;
+  const liveNickname = useNickname(email.split('@')[0]);
 
   const [stats, setStats] = useState({
     nickname: localStorage.getItem(nicknameKey) || email.split('@')[0],
@@ -124,7 +126,7 @@ export function Profile() {
   }, [nicknameKey, email]);
 
   const openNickModal = () => {
-    setNickDraft(stats.nickname);
+    setNickDraft(liveNickname);
     setNickError(null);
     setShowNickModal(true);
   };
@@ -236,7 +238,7 @@ export function Profile() {
             onClick={openNickModal}
             className="inline-flex items-center gap-1.5 font-display text-xl font-semibold text-text-primary transition-colors hover:text-indigo-soft"
           >
-            {stats.nickname}
+            {liveNickname}
             <Icon name="pen" className="h-4 w-4 text-text-muted" />
           </button>
           <p className="text-sm text-text-secondary">{email}</p>
