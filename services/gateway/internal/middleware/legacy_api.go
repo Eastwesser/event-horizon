@@ -11,7 +11,10 @@ func legacyRewrittenPath(path string) (string, bool) {
 	if !strings.HasPrefix(path, "/api/") {
 		return "", false
 	}
-	rest := strings.TrimPrefix(path, "/api/")
+	rest := strings.TrimLeft(strings.TrimPrefix(path, "/api/"), "/")
+	for strings.Contains(rest, "//") {
+		rest = strings.ReplaceAll(rest, "//", "/")
+	}
 	if rest == "v1" || strings.HasPrefix(rest, "v1/") {
 		return "", false
 	}
