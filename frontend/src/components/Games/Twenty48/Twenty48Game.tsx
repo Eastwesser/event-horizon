@@ -21,6 +21,9 @@ import { BoostCheckbox, boostUnrankedToast } from '../BoostCheckbox';
 import { submitOutcomeMessage } from '../../../lib/gameSubmitToast';
 import { GameOverActions } from '../GameOverActions';
 import { GameHelp } from '../../../lib/GameHelp';
+import { isSwipeUpFromPoints } from '../../../lib/swipeSubmit';
+import { useSwipeSubmitGesture } from '../../../hooks/useSwipeSubmitGesture';
+import { SwipeSubmitHint } from '../SwipeSubmitHint';
 import './twenty48.css';
 
 type Board = number[][];
@@ -242,10 +245,15 @@ export function Twenty48Game() {
     if (!start) return;
     const dx = x - start.x;
     const dy = y - start.y;
+    if (over || won) {
+      if (isSwipeUpFromPoints(start.x, start.y, x, y)) void submit();
+      return;
+    }
     if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN_PX) return;
     if (Math.abs(dx) > Math.abs(dy)) {
       applyMove(dx > 0 ? 'right' : 'left');
     } else {
+      // if (dy < 0 && isSwipeUpFromPoints(start.x, start.y, x, y)) return;
       applyMove(dy > 0 ? 'down' : 'up');
     }
   };
@@ -315,6 +323,8 @@ export function Twenty48Game() {
       setSaving(false);
     }
   };
+
+  useSwipeSubmitGesture(() => void submit(), over || won);
 
   const handleBack = () => navigate('/#games');
 
@@ -387,6 +397,7 @@ export function Twenty48Game() {
       </div>
 
       <Modal open={over} onClose={() => setOver(false)} title="Ходов больше нет">
+        <SwipeSubmitHint />
         <p className="mb-4 text-text-secondary">Счёт: {score}.</p>
         {runBoosted && <p className="mb-4 text-sm text-horizon-gold">{boostUnrankedToast()}</p>}
         {!runBoosted && lastRanked === true && (
@@ -399,16 +410,19 @@ export function Twenty48Game() {
           onNewGame={() => void reset()}
           onHome={handleBack}
           onSave={() => void submit()}
+          saveLabel="Сохранить рекорд"
           newLabel="Ещё раз"
           busy={saving || boostBusy}
         />
       </Modal>
       <Modal open={won && !over} onClose={() => setWon(false)} title="2048!">
+        <SwipeSubmitHint />
         <p className="mb-4 text-text-secondary">Можно продолжать или сохранить счёт {score}.</p>
         <GameOverActions
           onNewGame={() => setWon(false)}
           onHome={handleBack}
           onSave={() => void submit()}
+          saveLabel="Сохранить рекорд"
           newLabel="Играть дальше"
           busy={saving || boostBusy}
         />

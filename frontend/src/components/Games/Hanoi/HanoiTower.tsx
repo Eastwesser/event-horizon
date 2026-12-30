@@ -291,7 +291,7 @@ export function HanoiTower() {
           applyMove(from, to, countMove);
           setAnimating(null);
           resolve();
-        }, 250);
+        }, 360);
       });
     },
     [pegs, applyMove]

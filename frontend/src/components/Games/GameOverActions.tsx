@@ -23,7 +23,7 @@ export function GameOverActions({
   busy = false,
   extra,
 }: Props) {
-  const cols = onSave ? 'sm:grid-cols-3' : 'sm:grid-cols-2';
+  const cols = onSave ? 'min-[640px]:grid-cols-3' : 'min-[640px]:grid-cols-2';
   return (
     <div className={`mt-6 grid grid-cols-1 gap-3 ${cols}`}>
       <Button

@@ -250,15 +250,18 @@ export function GearsGame() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     let raf = 0;
+    let lastTs = performance.now();
     const dangerY = DANGER_Y;
 
-    const tick = () => {
+    const tick = (now: number) => {
+      const dt = Math.min(48, now - lastTs) / (1000 / 60);
+      lastTs = now;
       const orbs = orbsRef.current;
       for (const o of orbs) {
-        o.vy += 0.18;
-        o.x += o.vx;
-        o.y += o.vy;
-        o.rot += o.vx * 0.05;
+        o.vy += 0.18 * dt;
+        o.x += o.vx * dt;
+        o.y += o.vy * dt;
+        o.rot += o.vx * 0.05 * dt;
         const r = RADIUS[o.level];
         if (o.x < r) {
           o.x = r;
@@ -367,7 +370,7 @@ export function GearsGame() {
         drawGear(ctx, o.x, o.y, RADIUS[o.level], colors[o.level], o.level, 1, flower, o.rot);
       }
       flashesRef.current = flashesRef.current
-        .map((f) => ({ ...f, life: f.life - 1 }))
+        .map((f) => ({ ...f, life: f.life - dt }))
         .filter((f) => f.life > 0);
       for (const f of flashesRef.current) {
         drawMergeFlash(ctx, f.x, f.y, f.r, f.life / FLASH_LIFE);
@@ -478,6 +481,9 @@ export function GearsGame() {
               ))}
           </div>
         )}
+        <p className="gears-hint text-center text-xs text-text-muted" role="note">
+          Коснитесь колоды и цельтесь: одинаковые шестерни сливаются при соприкосновении
+        </p>
         <div className="gears-well">
           <canvas
             ref={canvasRef}

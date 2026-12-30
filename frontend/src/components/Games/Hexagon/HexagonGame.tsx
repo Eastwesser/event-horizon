@@ -21,6 +21,8 @@ import { GameHelp } from '../../../lib/GameHelp';
 import { pluralBliny } from '../../../lib/pluralize';
 import { Icon } from '../../ui/Icon';
 import { cn } from '../../../lib/cn';
+import { useSwipeSubmitGesture } from '../../../hooks/useSwipeSubmitGesture';
+import { SwipeSubmitHint } from '../SwipeSubmitHint';
 
 export function HexagonGame() {
   const navigate = useNavigate();
@@ -103,6 +105,11 @@ export function HexagonGame() {
   };
 
   const handleBack = () => navigate('/#games');
+
+  useSwipeSubmitGesture(
+    () => void submitScore(),
+    isGameOver && lastSubmitRanked !== true,
+  );
 
   const spaceActive = useSpacePancakes && skins.hexagon.hasSpacePancakes;
 
@@ -196,6 +203,7 @@ export function HexagonGame() {
       </GameShell>
 
       <Modal open={isGameOver} onClose={() => {}} title="Игра окончена">
+        <SwipeSubmitHint />
         <p className="text-text-secondary">Вы испекли {pluralBliny(finalScore)}!</p>
         {boosted && <p className="mt-3 text-sm text-horizon-gold">{boostUnrankedToast()}</p>}
         {!boosted && lastSubmitRanked === true && (

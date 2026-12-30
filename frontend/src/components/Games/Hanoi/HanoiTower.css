@@ -181,7 +181,8 @@
   height: var(--hanoi-ring-h);
   margin: calc(var(--hanoi-ring-gap) / 2) 0;
   filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35));
-  transition: transform 0.25s ease, opacity 0.25s ease;
+  /* transition: transform 0.25s ease, opacity 0.25s ease; */
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
 }
 
 .hanoi-disk-svg {
@@ -218,7 +219,7 @@
   z-index: 1000;
   pointer-events: none;
   box-sizing: border-box;
-  transition: transform 0.25s ease;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
   filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.45));
 }
 

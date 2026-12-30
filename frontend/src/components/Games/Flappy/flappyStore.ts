@@ -113,9 +113,6 @@ export const useFlappyStore = create<FlappyState>((set, get) => ({
   },
 
   startGame: (opts) => {
-    if ((get() as any).gameLoop) {
-      clearInterval((get() as any).gameLoop);
-    }
     if ((get() as any).boostTimer) {
       clearTimeout((get() as any).boostTimer);
     }
@@ -148,20 +145,20 @@ export const useFlappyStore = create<FlappyState>((set, get) => ({
 
     const firstPipe = get().generatePipe();
     set({ pipes: [firstPipe] });
-
-    const gameLoop = setInterval(() => {
-      const { gameOver, started } = get();
-      if (!gameOver && started) {
-        get().updateGame();
-      } else if (gameOver) {
-        clearInterval(gameLoop);
-      }
-    }, 1000 / 60);
-
-    (get() as any).gameLoop = gameLoop;
   },
 
   jump: () => {
+
+    // const gameLoop = setInterval(() => {
+    //   const { gameOver, started } = get();
+    //   if (!gameOver && started) {
+    //     get().updateGame();
+    //   } else if (gameOver) {
+    //     clearInterval(gameLoop);
+    //   }
+    // }, 1000 / 60);
+
+    // (get() as any).gameLoop = gameLoop;
     const { gameOver, started } = get();
     if (!gameOver && started) {
       set({ birdVelocity: get().JUMP_FORCE });
@@ -216,9 +213,6 @@ export const useFlappyStore = create<FlappyState>((set, get) => ({
   },
 
   resetGame: () => {
-    if ((get() as any).gameLoop) {
-      clearInterval((get() as any).gameLoop);
-    }
     if ((get() as any).boostTimer) {
       clearTimeout((get() as any).boostTimer);
     }

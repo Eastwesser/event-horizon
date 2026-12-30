@@ -243,6 +243,19 @@ export function FlappyGame() {
   };
 
   useEffect(() => {
+    let raf = 0;
+    const frame = () => {
+      const { started: on, gameOver: over } = useFlappyStore.getState();
+      if (on && !over) {
+        useFlappyStore.getState().updateGame();
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  useEffect(() => {
     if (gameOver && !prevGameOver.current) {
       setShake(true);
       const t = window.setTimeout(() => setShake(false), 420);
