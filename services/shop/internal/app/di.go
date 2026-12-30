@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strings"
 	"net"
 	"net/http"
 	"os"
@@ -305,6 +306,35 @@ func (a *App) initOutbox(_ context.Context) error {
 			ReferenceId: body.ReferenceID,
 		})
 		return err
+	}, func(ctx context.Context, userID, spendRef string, price int) (bool, error) {
+		if a.di.billing == nil {
+			return false, fmt.Errorf("billing client missing")
+		}
+		resp, err := a.di.billing.SpendCurrency(ctx, &billingPb.SpendCurrencyRequest{
+			UserId:      userID,
+			Currency:    billingPb.CurrencyType_TICKETS,
+			Amount:      int32(price),
+			Reason:      "shop_purchase",
+			ReferenceId: spendRef,
+			CheckOnly:   false,
+		})
+		if err != nil {
+			msg := strings.ToLower(err.Error())
+			if strings.Contains(msg, "duplicate") || strings.Contains(msg, "23505") || strings.Contains(msg, "unique constraint") {
+				return true, nil
+			}
+			if strings.Contains(msg, "insufficient balance") {
+				return false, nil
+			}
+			return false, err
+		}
+		if resp != nil && resp.GetSuccess() {
+			return true, nil
+		}
+		if resp != nil && isBillingDuplicateMsg(resp.GetMessage()) {
+			return true, nil
+		}
+		return false, nil
 	})
 	go outboxWorker.Start(outboxCtx)
 	a.closer.AddNamed("outbox worker", func(context.Context) error {
@@ -377,6 +407,11 @@ func (a *App) initMetricsHTTP(_ context.Context) error {
 		return srv.Shutdown(ctx)
 	})
 	return nil
+}
+
+func isBillingDuplicateMsg(msg string) bool {
+	s := strings.ToLower(msg)
+	return strings.Contains(s, "duplicate") || strings.Contains(s, "23505") || strings.Contains(s, "unique constraint")
 }
 
 func getenv(key, def string) string {

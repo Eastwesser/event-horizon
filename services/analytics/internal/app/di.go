@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/reflection"
 
 	"github.com/Eastwesser/event-horizon/platform/pkg/closer"
+	"github.com/Eastwesser/event-horizon/platform/pkg/tracing"
 	"github.com/Eastwesser/event-horizon/services/analytics/internal/config"
 	"github.com/Eastwesser/event-horizon/services/analytics/internal/handler"
 	"github.com/Eastwesser/event-horizon/services/analytics/internal/interceptor"
@@ -40,7 +41,7 @@ func newDiContainer(cfg *config.Config) *diContainer { return &diContainer{cfg: 
 
 func (a *App) init(ctx context.Context) error {
 	for _, step := range []func(context.Context) error{
-		a.initLogger, a.initCloser, a.initClickHouse, a.initNATS, a.initDomain, a.initWorkers, a.initGRPC, a.initMetricsHTTP,
+		a.initLogger, a.initCloser, a.initTracer, a.initClickHouse, a.initNATS, a.initDomain, a.initWorkers, a.initGRPC, a.initMetricsHTTP,
 	} {
 		if err := step(ctx); err != nil {
 			return err
@@ -71,6 +72,18 @@ func (a *App) initLogger(_ context.Context) error {
 
 func (a *App) initCloser(_ context.Context) error {
 	a.closer = closer.New(a.log)
+	return nil
+}
+
+func (a *App) initTracer(ctx context.Context) error {
+	cfg := tracing.ConfigForEnv("analytics")
+	shutdown, err := tracing.Init(ctx, cfg)
+	if err != nil {
+		a.log.Warn("tracer init failed; continuing without OTLP", "err", err)
+		return nil
+	}
+	a.closer.AddNamed("otel tracer", shutdown)
+	a.log.Info("jaeger tracer ready", "endpoint", cfg.Endpoint, "sample_ratio", cfg.SampleRatio)
 	return nil
 }
 

@@ -18,14 +18,19 @@ const CompensationEvent = "billing.refund"
 // CompensateFunc retries a ticket refund. A duplicate reference_id is success.
 type CompensateFunc func(ctx context.Context, payload []byte) error
 
+// ResumeSpendFunc completes billing for a saga stuck in started (idempotent spend_ref).
+// charged=false means no debit and the saga should abort; err is a transient failure.
+type ResumeSpendFunc func(ctx context.Context, userID, spendRef string, price int) (charged bool, err error)
+
 type OutboxWorker struct {
-	db         *sql.DB
-	js         nats.JetStreamContext
-	compensate CompensateFunc
+	db          *sql.DB
+	js          nats.JetStreamContext
+	compensate  CompensateFunc
+	resumeSpend ResumeSpendFunc
 }
 
-func NewOutboxWorker(db *sql.DB, js nats.JetStreamContext, compensate CompensateFunc) *OutboxWorker {
-	return &OutboxWorker{db: db, js: js, compensate: compensate}
+func NewOutboxWorker(db *sql.DB, js nats.JetStreamContext, compensate CompensateFunc, resumeSpend ResumeSpendFunc) *OutboxWorker {
+	return &OutboxWorker{db: db, js: js, compensate: compensate, resumeSpend: resumeSpend}
 }
 
 func (w *OutboxWorker) Start(ctx context.Context) {
@@ -37,6 +42,7 @@ func (w *OutboxWorker) Start(ctx context.Context) {
 			return
 		case <-ticker.C:
 			w.processBatch(ctx)
+			w.reconcileStartedSagas(ctx)
 			w.resumeSagas(ctx)
 		}
 	}
@@ -144,6 +150,76 @@ type sagaResume struct {
 	purchaseID string
 	refundRef  string
 	price      int
+}
+
+type sagaStarted struct {
+	id       string
+	userID   string
+	spendRef string
+	price    int
+}
+
+// reconcileStartedSagas promotes stuck started sagas (billing never marked spent) or aborts them.
+func (w *OutboxWorker) reconcileStartedSagas(ctx context.Context) {
+	if w.resumeSpend == nil {
+		return
+	}
+	tx, err := w.db.BeginTx(ctx, nil)
+	if err != nil {
+		slog.Error("shop saga started: begin", "err", err)
+		return
+	}
+	defer tx.Rollback()
+
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id::text, user_id, spend_ref, price
+		FROM purchase_sagas
+		WHERE state = 'started'
+		  AND updated_at < NOW() - INTERVAL '60 seconds'
+		ORDER BY updated_at
+		LIMIT 10
+		FOR UPDATE SKIP LOCKED
+	`)
+	if err != nil {
+		slog.Error("shop saga started: query", "err", err)
+		return
+	}
+
+	var pending []sagaStarted
+	for rows.Next() {
+		var s sagaStarted
+		if err := rows.Scan(&s.id, &s.userID, &s.spendRef, &s.price); err != nil {
+			slog.Error("shop saga started: scan", "err", err)
+			continue
+		}
+		pending = append(pending, s)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		slog.Error("shop saga started: rows", "err", err)
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		slog.Error("shop saga started: commit", "err", err)
+		return
+	}
+
+	for _, s := range pending {
+		charged, err := w.resumeSpend(ctx, s.userID, s.spendRef, s.price)
+		if err != nil {
+			slog.Error("shop saga started: billing", "id", s.id, "err", err)
+			continue
+		}
+		state := "aborted"
+		if charged {
+			state = "spent"
+		}
+		if _, err := w.db.ExecContext(ctx, `
+			UPDATE purchase_sagas SET state = $1, updated_at = NOW() WHERE id = $2::uuid AND state = 'started'
+		`, state, s.id); err != nil {
+			slog.Error("shop saga started: update state", "id", s.id, "state", state, "err", err)
+		}
+	}
 }
 
 // resumeSagas finishes a purchase that died after billing spent tickets
