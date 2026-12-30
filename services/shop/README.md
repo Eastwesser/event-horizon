@@ -17,6 +17,20 @@ Catalog and purchases for skins/merch paid in **tickets** (Billing). Saga-style 
 cd services/shop && go run ./cmd/main.go
 ```
 
+## Purchase saga worker (P0-4)
+
+Outbox worker tick runs `reconcileStartedSagas` then `resumeSagas` (`internal/worker/outbox_worker.go`).
+
+| State | Meaning |
+|-------|---------|
+| `started` | Billing spend not confirmed yet |
+| `spent` | Tickets charged; shop row / stock step may still be in flight |
+| `compensating` | Refund path after a failed commit |
+
+**Shipped (30.12.2026):** sagas stuck in `started` for **>60s** get idempotent `SpendCurrency` via `resumeSpend`, then state moves to `spent` or `aborted`. **`resumeSagas`** handles `spent` / `compensating` (finish purchase or refund).
+
+**Not implemented (Grok / P0-4 tail):** full **replay** of inventory decrement + `purchase` row insert from saga metadata alone when the process died mid-transaction without a compensating state. Do not assume automatic re-run of the whole purchase RPC.
+
 ---
 
 ## 📦 Архитектура

@@ -38,8 +38,40 @@ jobs:
       - name: Service-layer coverage gate
         run: MIN_COVERAGE=70 bash scripts/coverage-gate.sh
 
+  security:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+      - name: Legacy path fuzz (SEC-TEST-2)
+        run: make fuzz-smoke
+      - name: gosec slice — gateway
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.1.6
+          working-directory: services/gateway
+          args: --disable-all -E gosec ./...
+      - name: gosec slice — shop
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.1.6
+          working-directory: services/shop
+          args: --disable-all -E gosec ./...
+      - name: gosec slice — auth
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.1.6
+          working-directory: services/auth
+          args: --disable-all -E gosec ./...
+
   build:
-    needs: [lint, coverage]
+    needs: [lint, coverage, security]
     runs-on: ubuntu-24.04
     permissions:
       contents: read   # только чтение кода

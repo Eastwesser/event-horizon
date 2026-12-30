@@ -405,6 +405,9 @@ make test-k6                          # browse.js — default ~20 VU
 K6_VUS=20 K6_DURATION=60s make test-k6
 K6_VUS=5 make test-k6-purchase
 ```
+
+**CI security (localhost + GitHub):** `make fuzz-smoke` (legacy API path fuzz); `make gosec-gate` (gosec via golangci-lint on gateway/shop/auth/billing/payment). Workflow `delivery` → job `security`.
+
 ---
 
 ## 🔮 Планы на следующие спринты

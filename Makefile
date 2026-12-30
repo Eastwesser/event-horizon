@@ -1,4 +1,4 @@
-.PHONY: up down logs ps clean migrate-all migrate-profile restart status deploy deploy-heavy deploy-full deploy-kafka stop-heavy wait-postgres test-all test-unit test-smoke test-k6 test-k6-purchase obs-check daily seed-admin seed-shop seed-themes seed-history seed-v110 seed-lb-demo seed-card-artists fe-build fe-preview ride-on-local ride-on-local-build ride-on-dev fuzz-smoke release-post
+.PHONY: up down logs ps clean migrate-all migrate-profile restart status deploy deploy-heavy deploy-full deploy-kafka stop-heavy wait-postgres test-all test-unit test-smoke test-k6 test-k6-purchase obs-check daily seed-admin seed-shop seed-themes seed-history seed-v110 seed-lb-demo seed-card-artists fe-build fe-preview ride-on-local ride-on-local-build ride-on-dev fuzz-smoke gosec-gate release-post
 
 # Always pass repo-root .env so ${JWT_SECRET} etc. substitute correctly.
 COMPOSE := docker compose --env-file .env -f deployments/docker-compose.cluster.yml
@@ -94,6 +94,9 @@ ride-on-dev: deploy
 fuzz-smoke:
 	@echo "Fuzzing legacyRewrittenPath (2s, low memory)..."
 	cd services/gateway && GOWORK=off go test ./internal/middleware/ -fuzz=FuzzLegacyAPIRewritePath -fuzztime=2s -count=1
+
+gosec-gate:
+	@bash scripts/golangci-gosec-gate.sh
 
 # PROD-MKT-3 slice: print X/Boosty-sized release blurb from README (dry-run).
 release-post:

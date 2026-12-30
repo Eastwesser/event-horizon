@@ -25,6 +25,15 @@ OLAP metrics from **ClickHouse** (HTTP client, no native driver).
 
 Same NATS subjects as History → `eventhorizon.analytics_events`
 
+## Run locally
+
+```bash
+cd services/analytics && go run ./cmd/main.go
+# Needs ClickHouse + NATS per deployments/docker-compose.cluster.yml
+```
+
+Metrics: `http://127.0.0.1:9106/health` · `http://127.0.0.1:9106/ready`
+
 ## Rebuild
 
 ```bash

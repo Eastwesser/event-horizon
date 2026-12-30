@@ -2308,6 +2308,9 @@ func runGateway() {
 				limit = int32(parsed)
 			}
 		}
+		if limit > 100 {
+			limit = 100
+		}
 		offset := int32(0)
 		if o := c.Query("offset"); o != "" {
 			if parsed, err := strconv.Atoi(o); err == nil && parsed >= 0 {

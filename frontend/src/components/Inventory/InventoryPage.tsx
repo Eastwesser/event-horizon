@@ -15,7 +15,6 @@ import {
   CATALOG_SORT_OPTIONS,
   type CatalogSort,
   filterCatalogItems,
-  paginateItems,
   parseCatalogPage,
   parseCatalogSort,
   parseFlag,
@@ -36,7 +35,8 @@ export const InventoryPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { isAuthor } = useUserRole();
-  const [allItems, setAllItems] = useState<InventoryItem[]>([]);
+  const [pageItems, setPageItems] = useState<InventoryItem[]>([]);
+  const [catalogTotal, setCatalogTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
@@ -80,17 +80,24 @@ export const InventoryPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryDraft]);
 
+  const serverOffset = (page - 1) * CATALOG_PAGE_SIZE;
+
   const reload = async () => {
     setLoading(true);
     try {
-      const res = await inventoryApi.searchAllItems({
+      const res = await inventoryApi.searchItems({
         type: type || undefined,
         price_min: priceMin ? Number(priceMin) : undefined,
         price_max: priceMax ? Number(priceMax) : undefined,
+        query: q.trim() || undefined,
+        limit: CATALOG_PAGE_SIZE,
+        offset: serverOffset,
       });
-      setAllItems(res.items ?? []);
+      setPageItems(res.items ?? []);
+      setCatalogTotal(res.total ?? 0);
     } catch {
-      setAllItems([]);
+      setPageItems([]);
+      setCatalogTotal(0);
     } finally {
       setLoading(false);
     }
@@ -99,10 +106,10 @@ export const InventoryPage: React.FC = () => {
   useEffect(() => {
     void reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, priceMin, priceMax]);
+  }, [type, priceMin, priceMax, q, page]);
 
   const sorted = useMemo(() => {
-    const mapped = allItems.map((it) => {
+    const mapped = pageItems.map((it) => {
       const gid =
         typeof it.game_id === 'string'
           ? it.game_id
@@ -116,19 +123,29 @@ export const InventoryPage: React.FC = () => {
       };
     });
     const filtered = filterCatalogItems(mapped, {
-      query: q,
+      query: '',
       inStock,
       foil,
       noir,
       flying,
     });
     return sortCatalogItems(filtered, sort);
-  }, [allItems, sort, q, inStock, foil, noir, flying]);
+  // }, [allItems, sort, q, inStock, foil, noir, flying]);
 
-  const { page: safePage, pageCount, slice } = useMemo(
-    () => paginateItems(sorted, page, CATALOG_PAGE_SIZE),
-    [sorted, page]
-  );
+  // const { page: safePage, pageCount, slice } = useMemo(
+  //   () => paginateItems(sorted, page, CATALOG_PAGE_SIZE),
+  //   [sorted, page]
+  // );
+
+  // useEffect(() => {
+  //   if (safePage !== page) setQuery({ page: String(safePage) }, true);
+  //   // eslint-disable-next-line react-hooks/exhaustive-deps
+  // }, [safePage, page]);
+  }, [pageItems, sort, inStock, foil, noir, flying]);
+
+  const pageCount = Math.max(1, Math.ceil(catalogTotal / CATALOG_PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, page), pageCount);
+  const slice = sorted;
 
   useEffect(() => {
     if (safePage !== page) setQuery({ page: String(safePage) }, true);

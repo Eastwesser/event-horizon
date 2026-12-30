@@ -2,6 +2,8 @@
 
 Public author profiles (linked to auth `user_id`). Inventory stocking stays on Inventory gRPC.
 
+**Terms:** *author* (this service) vs future *vendor* — see confluence `history/2026-12/30.12.2026/VENDORS_AUTHORS_GLOSSARY.md`.
+
 ## Role
 
 Author onboarding (applications), verified profiles, and admin approve/reject. Approving an application updates Auth role to `author` (gateway orchestrates).
