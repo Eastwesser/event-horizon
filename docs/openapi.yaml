@@ -1661,13 +1661,40 @@ paths:
           schema: { type: string }
         - in: query
           name: limit
-          schema: { type: integer }
+          schema: { type: integer, maximum: 10, default: 10 }
         - in: query
           name: offset
           schema: { type: integer }
       responses:
         '200':
           description: events + total
+
+  /api/v1/admin/history:
+    get:
+      summary: Admin inspect user event trail (JSON)
+      security: [{ BearerAuth: [] }]
+      description: Requires admin role. Same retention and page cap as user history.
+      parameters:
+        - in: query
+          name: user_id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: event_type
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, maximum: 10, default: 10 }
+        - in: query
+          name: offset
+          schema: { type: integer }
+      responses:
+        '200':
+          description: user_id, events, total
+        '400':
+          description: user_id required
+        '403':
+          description: Forbidden
 
   /api/v1/notifications:
     get:
