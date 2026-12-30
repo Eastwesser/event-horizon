@@ -186,7 +186,8 @@ func listAdminUserIDs(ctx context.Context, authClient *client.AuthClient, authCB
 			})
 		})
 		if err != nil {
-			log.Printf("listAdminUserIDs: %v", err)
+			// log.Printf("listAdminUserIDs: %v", err)
+			slog.Warn("listAdminUserIDs", "err", err)
 			break
 		}
 		resp := respAny.(*authPb.ListUsersResponse)
@@ -415,7 +416,8 @@ func initTracer(ctx context.Context) (func(context.Context) error, error) {
 	if endpoint == "" {
 		endpoint = "jaeger:4317" // ← для Docker используем имя контейнера
 	}
-	log.Printf("🔄 Initializing Jaeger tracer with endpoint: %s", endpoint)
+	// log.Printf("🔄 Initializing Jaeger tracer with endpoint: %s", endpoint)
+	slog.Info("initializing Jaeger tracer", "endpoint", endpoint)
 
 	exporter, err := otlptracegrpc.New(ctx,
 		otlptracegrpc.WithEndpoint(endpoint),
@@ -439,7 +441,8 @@ func initTracer(ctx context.Context) (func(context.Context) error, error) {
 		propagation.Baggage{},
 	))
 
-	log.Println("✅ Jaeger tracer initialized for Gateway")
+	// log.Println("✅ Jaeger tracer initialized for Gateway")
+	slog.Info("Jaeger tracer initialized", "service", "gateway")
 	return tp.Shutdown, nil
 }
 
@@ -450,30 +453,44 @@ func runGateway() {
 	// Инициализация Jaeger
 	shutdown, err := initTracer(ctx)
 	if err != nil {
-		log.Printf("⚠️ Failed to initialize Jaeger tracer: %v", err)
+		// log.Printf("⚠️ Failed to initialize Jaeger tracer: %v", err)
+		slog.Warn("failed to initialize Jaeger tracer", "err", err)
 	} else {
 		defer shutdown(ctx)
-		log.Println("✅ Jaeger tracer initialized for Gateway")
+		// log.Println("✅ Jaeger tracer initialized for Gateway")
+		slog.Info("Jaeger tracer ready", "service", "gateway")
 	}
 
-	log.Printf("🚀 Starting Gateway with config:")
-	log.Printf("   Port: %s", cfg.Port)
-	log.Printf("   Metrics: %s", cfg.MetricsPort)
-	log.Printf("   NATS: %s", cfg.NATSUrl)
-	log.Printf("   Redis: %s", cfg.RedisAddr)
-	log.Printf("   Auth: %s", cfg.AuthAddr)
-	log.Printf("   Game: %s", cfg.GameAddr)
-	log.Printf("   Billing: %s", cfg.BillingAddr)
-	log.Printf("   Leaderboard: %s", cfg.LeaderboardAddr)
+	// log.Printf("🚀 Starting Gateway with config:")
+	// log.Printf("   Port: %s", cfg.Port)
+	// log.Printf("   Metrics: %s", cfg.MetricsPort)
+	// log.Printf("   NATS: %s", cfg.NATSUrl)
+	// log.Printf("   Redis: %s", cfg.RedisAddr)
+	// log.Printf("   Auth: %s", cfg.AuthAddr)
+	// log.Printf("   Game: %s", cfg.GameAddr)
+	// log.Printf("   Billing: %s", cfg.BillingAddr)
+	// log.Printf("   Leaderboard: %s", cfg.LeaderboardAddr)
+	slog.Info("starting gateway",
+	"port", cfg.Port,
+	"metrics_port", cfg.MetricsPort,
+	"nats", cfg.NATSUrl,
+	"redis", cfg.RedisAddr,
+	"auth", cfg.AuthAddr,
+	"game", cfg.GameAddr,
+	"billing", cfg.BillingAddr,
+	"leaderboard", cfg.LeaderboardAddr,
+	)
 
 	hub := NewHub()
 	go hub.Run()
 
 	go func() {
 		http.Handle("/metrics", promhttp.Handler())
-		log.Printf("📊 Metrics endpoint: http://0.0.0.0:%s/metrics", cfg.MetricsPort)
+		// log.Printf("📊 Metrics endpoint: http://0.0.0.0:%s/metrics", cfg.MetricsPort)
+		slog.Info("metrics listening", "addr", "0.0.0.0:"+cfg.MetricsPort)
 		if err := http.ListenAndServe(":"+cfg.MetricsPort, nil); err != nil {
-			log.Printf("API Gateway metrics server error: %v", err)
+			//log.Printf("API Gateway metrics server error: %v", err)
+			slog.Error("metrics server failed", "err", err)
 		}
 	}()
 
@@ -512,12 +529,14 @@ func runGateway() {
 	var js nats.JetStreamContext
 	nc, err := nats.Connect(cfg.NATSUrl)
 	if err != nil {
-		log.Printf("⚠️ Failed to connect to NATS: %v (WebSocket будет недоступен)", err)
+		// log.Printf("⚠️ Failed to connect to NATS: %v (WebSocket будет недоступен)", err)
+		slog.Warn("NATS connect failed; WebSocket fan-out disabled", "err", err)
 	} else {
 		defer nc.Drain()
 		js, err = nc.JetStream()
 		if err != nil {
-			log.Printf("⚠️ Failed to create JetStream context: %v", err)
+			// log.Printf("⚠️ Failed to create JetStream context: %v", err)
+			slog.Warn("JetStream context failed", "err", err)
 		} else {
 			_, err = js.AddStream(&nats.StreamConfig{
 				Name:     "EVENTS",
@@ -525,15 +544,18 @@ func runGateway() {
 				Storage:  nats.FileStorage,
 			})
 			if err != nil {
-				log.Printf("Stream might already exist: %v", err)
+				// log.Printf("Stream might already exist: %v", err)
+				slog.Warn("EVENTS stream add (may already exist)", "err", err)
 			}
 
 			_, err = js.Subscribe("score.updated", func(msg *nats.Msg) {
 				hub.Broadcast(msg.Data)
-				log.Printf("📡 Broadcasted score update to WebSocket clients")
+				// log.Printf("📡 Broadcasted score update to WebSocket clients")
+				slog.Debug("broadcast score update to websocket clients")
 			}, nats.Durable("gateway-websocket"))
 			if err != nil {
-				log.Printf("Failed to subscribe to score.updated: %v", err)
+				// log.Printf("Failed to subscribe to score.updated: %v", err)
+				slog.Warn("subscribe score.updated failed", "err", err)
 			}
 		}
 	}
@@ -546,24 +568,31 @@ func runGateway() {
 		start := time.Now()
 		path := c.Request.URL.Path
 		c.Next()
-		log.Printf("%s %s %d %s", c.Request.Method, path, c.Writer.Status(), time.Since(start).Round(time.Millisecond))
+		// log.Printf("%s %s %d %s", c.Request.Method, path, c.Writer.Status(), time.Since(start).Round(time.Millisecond))
+		slog.Info("http",
+			"method", c.Request.Method,
+			"path", path,
+			"status", c.Writer.Status(),
+			"latency", time.Since(start).Round(time.Millisecond).String(),
+		)
 	})
 	r.Use(middleware.SecurityHeaders())
 	r.Use(middleware.RejectUnsafeRequest())
 	r.Use(middleware.LimitJSONBody())
 
-	// Canonical HTTP prefix is /api/v1/*. Legacy /api/* is rewritten and re-dispatched
-	// (Gin matches routes before middleware, so mutating Path alone is not enough).
-	r.Use(func(c *gin.Context) {
-		p := c.Request.URL.Path
-		if strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/v1/") {
-			c.Request.URL.Path = "/api/v1/" + strings.TrimPrefix(p, "/api/")
-			r.HandleContext(c)
-			c.Abort()
-			return
-		}
-		c.Next()
-	})
+	// // Canonical HTTP prefix is /api/v1/*. Legacy /api/* is rewritten and re-dispatched
+	// // (Gin matches routes before middleware, so mutating Path alone is not enough).
+	// r.Use(func(c *gin.Context) {
+	// 	p := c.Request.URL.Path
+	// 	if strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/v1/") {
+	// 		c.Request.URL.Path = "/api/v1/" + strings.TrimPrefix(p, "/api/")
+	// 		r.HandleContext(c)
+	// 		c.Abort()
+	// 		return
+	// 	}
+	// 	c.Next()
+	// })
+	r.Use(middleware.LegacyAPIRewrite(r))
 
 	r.Use(otelgin.Middleware("gateway"))
 
@@ -602,9 +631,11 @@ func runGateway() {
 	})
 
 	if err := rdb.Ping(context.Background()).Err(); err != nil {
-		log.Printf("⚠️ Redis connection failed: %v", err)
+		// log.Printf("⚠️ Redis connection failed: %v", err)
+		slog.Warn("redis connect failed", "err", err)
 	} else {
-		log.Println("✅ Redis connected for rate limiter")
+		// log.Println("✅ Redis connected for rate limiter")
+		slog.Info("redis connected for rate limiter")
 		limiter := ratelimit.NewRateLimiter(rdb)
 		r.Use(middleware.RateLimitMiddleware(limiter))
 	}
@@ -693,7 +724,8 @@ func runGateway() {
 		}
 		conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 		if err != nil {
-			log.Printf("WebSocket upgrade failed: %v", err)
+			// log.Printf("WebSocket upgrade failed: %v", err)
+			slog.Warn("websocket upgrade failed", "err", err)
 			return
 		}
 		client := &WSClient{
@@ -738,9 +770,11 @@ func runGateway() {
 			// Profile listens on event.user.registered; history also on user.registered.
 			js.Publish("event.user.registered", eventJSON)
 			js.Publish("user.registered", eventJSON)
-			log.Printf("📡 Published event: user.registered for %s", resp.Email)
+			// log.Printf("📡 Published event: user.registered for %s", resp.Email)
+			slog.Info("published user.registered", "email", resp.Email)
 		} else {
-			log.Printf("⚠️ NATS not available, event not published")
+			//log.Printf("⚠️ NATS not available, event not published")
+			slog.Warn("NATS unavailable; user.registered not published")
 		}
 		c.JSON(http.StatusOK, resp)
 	})
@@ -1144,7 +1178,8 @@ func runGateway() {
 			} else if st, ok := status.FromError(resErr); ok && st.Code() == codes.NotFound {
 				// Shop-only item (skin/theme) — no inventory row.
 			} else {
-				log.Printf("shop purchase: inventory reserve failed item=%s: %v", req.ItemID, resErr)
+				//log.Printf("shop purchase: inventory reserve failed item=%s: %v", req.ItemID, resErr)
+				slog.Warn("shop purchase inventory reserve failed", "item_id", req.ItemID, "err", resErr)
 			}
 		}
 
@@ -1197,7 +1232,8 @@ func runGateway() {
 			} else if st, ok := status.FromError(relErr); ok && st.Code() == codes.NotFound {
 				// Shop-only item — no inventory catalog row.
 			} else {
-				log.Printf("shop cancel: inventory release failed item=%s: %v", itemID, relErr)
+				// log.Printf("shop cancel: inventory release failed item=%s: %v", itemID, relErr)
+				slog.Warn("shop cancel inventory release failed", "item_id", itemID, "err", relErr)
 			}
 		}
 
@@ -1895,7 +1931,8 @@ func runGateway() {
 				"admin_ids":      adminIDs,
 			})
 			if _, err := js.Publish("author.application.submitted", payload); err != nil {
-				log.Printf("publish author.application.submitted: %v", err)
+				// log.Printf("publish author.application.submitted: %v", err)
+				slog.Warn("publish author.application.submitted failed", "err", err)
 			}
 		}
 		c.JSON(http.StatusOK, resp.Application)
@@ -1999,7 +2036,8 @@ func runGateway() {
 				"user_id":        userID,
 			})
 			if _, err := js.Publish("author.application.approved", payload); err != nil {
-				log.Printf("publish author.application.approved: %v", err)
+				//log.Printf("publish author.application.approved: %v", err)
+				slog.Warn("publish author.application.approved failed", "err", err)
 			}
 		}
 
@@ -2280,25 +2318,29 @@ func runGateway() {
 		// User видит урезанный DTO (для витрины).
 		role := middleware.Role(c)
 		if role == RoleAuthor || role == RoleAdmin {
-			// Полный DTO: все attributes, images, и т.д.
-			fullItems := make([]gin.H, 0, len(resp.GetItems()))
-			for _, item := range resp.GetItems() {
-				fullItems = append(fullItems, gin.H{
-					"id":          item.GetId(),
-					"author_id":   item.GetAuthorId(),
-					"type":        item.GetType(),
-					"name":        item.GetName(),
-					"description": item.GetDescription(),
-					"price":       item.GetPrice(),
-					"stock":       item.GetStock(),
-					"attributes":  item.GetAttributes().AsMap(), // <-- ПОЛНЫЕ
-					"images":      item.GetImages(),
-					"created_at":  item.GetCreatedAt(),
-					"updated_at":  item.GetUpdatedAt(),
-					"version":     item.GetVersion(),
-				})
-			}
-			c.JSON(http.StatusOK, gin.H{"items": fullItems, "total": resp.GetTotal()})
+			// // Полный DTO: все attributes, images, и т.д.
+			// fullItems := make([]gin.H, 0, len(resp.GetItems()))
+			// for _, item := range resp.GetItems() {
+			// 	fullItems = append(fullItems, gin.H{
+			// 		"id":          item.GetId(),
+			// 		"author_id":   item.GetAuthorId(),
+			// 		"type":        item.GetType(),
+			// 		"name":        item.GetName(),
+			// 		"description": item.GetDescription(),
+			// 		"price":       item.GetPrice(),
+			// 		"stock":       item.GetStock(),
+			// 		"attributes":  item.GetAttributes().AsMap(), // <-- ПОЛНЫЕ
+			// 		"images":      item.GetImages(),
+			// 		"created_at":  item.GetCreatedAt(),
+			// 		"updated_at":  item.GetUpdatedAt(),
+			// 		"version":     item.GetVersion(),
+			// 	})
+			// }
+			// c.JSON(http.StatusOK, gin.H{"items": fullItems, "total": resp.GetTotal()})
+			c.JSON(http.StatusOK, gin.H{
+				"items": dto.InventoryItems(resp.GetItems()),
+				"total": resp.GetTotal(),
+			})
 			return
 		}
 
@@ -2813,7 +2855,8 @@ func runGateway() {
 				Nickname: req.Nickname,
 			})
 		}); profErr != nil && profErr != circuit.ErrOpen {
-			log.Printf("⚠️ profile UpdatePublicProfile after nickname: %v", profErr)
+			//log.Printf("⚠️ profile UpdatePublicProfile after nickname: %v", profErr)
+			slog.Warn("profile UpdatePublicProfile after nickname", "err", profErr)
 		}
 
 		// Refresh LB nicknames by user_id (all games) via NATS.
@@ -2823,7 +2866,8 @@ func runGateway() {
 				"nickname": req.Nickname,
 			})
 			if _, pubErr := js.Publish("event.user.nickname.updated", payload); pubErr != nil {
-				log.Printf("⚠️ publish event.user.nickname.updated: %v", pubErr)
+				//log.Printf("⚠️ publish event.user.nickname.updated: %v", pubErr)
+				slog.Warn("publish event.user.nickname.updated failed", "err", pubErr)
 			}
 		}
 
@@ -2881,7 +2925,8 @@ func runGateway() {
 				}
 			}
 		} else {
-			log.Printf("⚠️ Failed to get user info for nickname: %v", authErr)
+			//log.Printf("⚠️ Failed to get user info for nickname: %v", authErr)
+			slog.Warn("auth user lookup for nickname failed", "err", authErr)
 			// Fallback на то, что прислал фронт (если есть)
 			nickname = req.Nickname
 		}
@@ -3023,20 +3068,23 @@ func runGateway() {
 		}
 	}()
 
-	log.Printf("🚀 Gateway listening on :%s", cfg.Port)
-	log.Printf("   WebSocket endpoint: ws://localhost:%s/ws/leaderboard", cfg.Port)
+	// log.Printf("🚀 Gateway listening on :%s", cfg.Port)
+	// log.Printf("   WebSocket endpoint: ws://localhost:%s/ws/leaderboard", cfg.Port)
+	slog.Info("gateway listening", "port", cfg.Port, "websocket", "ws://localhost:"+cfg.Port+"/ws/leaderboard")
 
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 
-	log.Println("Shutting down gateway gracefully...")
+	// log.Println("Shutting down gateway gracefully...")
+	slog.Info("shutting down gateway")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	if err := srv.Shutdown(ctx); err != nil {
-		log.Printf("HTTP server shutdown error: %v", err)
+		//log.Printf("HTTP server shutdown error: %v", err)
+		slog.Error("HTTP server shutdown", "err", err)
 	}
 
 	authClient.Close()
@@ -3048,5 +3096,6 @@ func runGateway() {
 		nc.Drain()
 	}
 
-	log.Println("Gateway stopped gracefully")
+	//log.Println("Gateway stopped gracefully")
+	slog.Info("gateway stopped gracefully")
 }
