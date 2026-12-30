@@ -2,6 +2,10 @@
 
 Real-money **subscriptions** (Boosty redirect). Does **not** touch in-game tickets — that stays in Billing.
 
+## Role
+
+Checkout redirects to Boosty; webhooks activate `present` / `future` plans and gate merch purchases (`CanPurchaseMerch`).
+
 ## Ports
 
 | | Host | Container |
@@ -30,6 +34,12 @@ Active subscription unlocks merch redemption (`CanPurchaseMerch`).
 ## Events (NATS outbox)
 
 - `payment.completed`
+
+## Run locally
+
+```bash
+cd services/payment && go run ./cmd/main.go
+```
 
 ## Rebuild
 

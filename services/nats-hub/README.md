@@ -1,6 +1,19 @@
-# 🧩 NATS Hub
+# NATS Hub
 
-**Один файл, одна задача** — создать Stream'ы в NATS, чтобы другие сервисы могли публиковать и подписываться на события.
+**Infrastructure:** ensures JetStream stream `EVENTS` and subject registry exist before app services connect.
+
+## Quick reference
+
+| | Host (compose) | Container |
+|---|---|---|
+| Metrics `/health` `/ready` | 9097 | 9097 |
+| NATS client | 4222 (cluster) | `event-horizon-nats-*` |
+
+No gRPC. Start **after** NATS nodes, **before** consumers that rely on `EVENTS`.
+
+```bash
+cd services/nats-hub && NATS_URL=nats://localhost:4222 go run ./cmd/main.go
+```
 
 ---
 

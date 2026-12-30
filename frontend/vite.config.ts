@@ -3,7 +3,8 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-const defaultSiteURL = 'https://eastwessers-event-horizon.com'
+// Local dev default; set VITE_SITE_URL when you have a public DNS (prod).
+const defaultSiteURL = 'http://localhost:5173'
 
 function publicSiteURL(): string {
   const raw = process.env.VITE_SITE_URL?.trim() || defaultSiteURL

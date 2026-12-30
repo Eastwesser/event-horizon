@@ -473,7 +473,7 @@ BACKEND PATTERNS REVISION (+ future ideas): event_horizon/confluence/tech_debt/F
 - OpenAPI: refresh после approve, поля inventory stats.
 
 **Маркетинг (Wave H)**
-- **SEO / Open Graph** — meta description, `og:*`, Twitter card, canonical; `robots.txt` + `sitemap.xml` на `vite build` (`VITE_SITE_URL` в `frontend/.env.example`).
+- **SEO / Open Graph** — meta description, `og:*`, Twitter card, canonical; `robots.txt` + `sitemap.xml` на `vite build`. По умолчанию `http://localhost:5173` (без DNS); `VITE_SITE_URL` — когда будет прод-домен.
 
 **Итог:** удобнее мобильные рекорды, прозрачнее админ-статистика и онбординг авторов, проще онбординг по репозиторию. Предыдущий релиз **v1.1.3.9** — Auth UX (глазик, автозаполнение email, Tailwind).
 

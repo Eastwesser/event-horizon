@@ -1,6 +1,23 @@
-# 📦 Inventory Service
+# Inventory service
 
-Сервис управления каталогом товаров авторов (художников). Предоставляет gRPC API для CRUD-операций с товарами, поддерживает динамические атрибуты и интеграцию с NATS через Outbox-паттерн.
+Author catalog CRUD, soft delete, transactional **outbox → NATS**. Production driver: **PostgreSQL**.
+
+## Quick reference
+
+| | Host (compose) | Container |
+|---|---|---|
+| gRPC | 50059 | 50059 |
+| Metrics `/health` `/ready` | 9096 | 9096 |
+| Postgres | 5466 | 5432 |
+| Redis (`redis-inventory`) | 6384 | 6379 |
+
+**HTTP (via gateway):** `GET/POST/PUT/DELETE /api/v1/inventory/...`, `GET /api/v1/inventory/stats` (admin).
+
+```bash
+cd services/inventory && INVENTORY_DRIVER=postgres go run ./cmd/main.go
+```
+
+Env: `INVENTORY_DRIVER=postgres` (default), `JAEGER_ENDPOINT`, `NATS_URL`. See `internal/config`.
 
 ---
 

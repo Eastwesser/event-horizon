@@ -1,7 +1,21 @@
-# 👤 Profile Service
+# Profile service
 
-**Агрегатор пользовательских данных.**  
-Собирает информацию из разных микросервисов в одном месте, чтобы фронтенд мог получить полный профиль за один запрос.
+**Read model / aggregator** for one-shot `GET /api/v1/profile` (scores, balances snapshot, nickname sync via NATS).
+
+## Quick reference
+
+| | Host (compose) | Container |
+|---|---|---|
+| gRPC | 50060 | 50060 |
+| Metrics `/health` `/ready` | 9099 | 9099 |
+| Postgres | 5464 | 5432 |
+| Redis (`redis-profile`) | 6385 | 6379 |
+
+**HTTP (via gateway):** `GET /api/v1/profile`, nickname updates via Auth + Profile gRPC.
+
+```bash
+cd services/profile && go run ./cmd/main.go
+```
 
 ---
 
