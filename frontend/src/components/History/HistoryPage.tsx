@@ -11,8 +11,11 @@ import { IconLabel } from '../ui/Icon';
 import { gameIcon } from '../../lib/gameIcons';
 import { formatScore } from '../../lib/formatPrice';
 import { Badge } from '../ui/Badge';
+import { HistoryStatsPanel } from './HistoryStatsPanel';
 
 const PAGE_SIZE = 10;
+
+type HistoryView = 'feed' | 'stats';
 
 const TYPE_FILTERS = [
   { value: '', label: 'Все' },
@@ -42,6 +45,7 @@ export function HistoryPage() {
   const navigate = useNavigate();
   const [events, setEvents] = useState<HistoryEvent[]>([]);
   const [total, setTotal] = useState(0);
+  const [view, setView] = useState<HistoryView>('feed');
   const [eventType, setEventType] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -55,6 +59,7 @@ export function HistoryPage() {
 
   useEffect(() => {
     if (!localStorage.getItem('accessToken')) return;
+    if (view !== 'feed') return;
 
     let cancelled = false;
 
@@ -77,7 +82,7 @@ export function HistoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [eventType]);
+  }, [eventType, view]);
 
   const loadMore = async () => {
     try {
@@ -103,6 +108,29 @@ export function HistoryPage() {
         backLabel="На главную"
       />
 
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant={view === 'feed' ? 'secondary' : 'ghost'}
+          onClick={() => setView('feed')}
+        >
+          Лента
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={view === 'stats' ? 'secondary' : 'ghost'}
+          onClick={() => setView('stats')}
+        >
+          Сводка
+        </Button>
+      </div>
+
+      {view === 'stats' ? (
+        <HistoryStatsPanel />
+      ) : (
+        <>
       <div className="mb-6 flex flex-wrap gap-2">
         {TYPE_FILTERS.map((f) => (
           <FilterChip
@@ -212,6 +240,8 @@ export function HistoryPage() {
               </Button>
             </div>
           )}
+        </>
+      )}
         </>
       )}
     </PageShell>

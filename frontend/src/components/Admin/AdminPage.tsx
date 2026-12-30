@@ -11,9 +11,10 @@ import { Spinner } from '../ui/Spinner';
 import { AdminInventoryStats } from './AdminInventoryStats';
 import { AdminAnalytics } from './AdminAnalytics';
 import { AdminApplications } from './AdminApplications';
+import { AdminHistoryInspect } from './AdminHistoryInspect';
 import { Icon } from '../ui/Icon';
 
-type Tab = 'users' | 'applications' | 'inventory' | 'analytics';
+type Tab = 'users' | 'applications' | 'inventory' | 'analytics' | 'history';
 
 const PAGE_SIZE = 50;
 const ROLES: AdminRole[] = ['user', 'author', 'admin'];
@@ -40,6 +41,7 @@ export function AdminPage() {
   const selfId = localStorage.getItem('userId') || '';
 
   const [tab, setTab] = useState<Tab>('users');
+  const [historyUserId, setHistoryUserId] = useState('');
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -166,6 +168,7 @@ const revokeSubscription = async (user: AdminUser) => {
             ['applications', 'Заявки'],
             ['inventory', 'Инвентарь'],
             ['analytics', 'Аналитика'],
+            ['history', 'История (JSON)'],
           ] as const
         ).map(([id, label]) => (
           <Button
@@ -269,6 +272,19 @@ const revokeSubscription = async (user: AdminUser) => {
                           </select>
 
                           {/* 2. Кнопки подписки (вне селекта, но внутри flex-col) */}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            title="История событий (JSON)"
+                            onClick={() => {
+                              setHistoryUserId(u.user_id);
+                              setTab('history');
+                            }}
+                          >
+                            <Icon name="scroll" className="h-4 w-4" />
+                          </Button>
+
                           <div className="flex gap-1">
                             {!u.subscription?.active ? (
                               <Button
@@ -339,6 +355,10 @@ const revokeSubscription = async (user: AdminUser) => {
       {tab === 'inventory' && <AdminInventoryStats />}
 
       {tab === 'analytics' && <AdminAnalytics />}
+
+      {tab === 'history' && (
+        <AdminHistoryInspect key={historyUserId || 'empty'} initialUserId={historyUserId} />
+      )}
     </PageShell>
   );
 }
