@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,7 +47,7 @@ type ShopStore interface {
 	GetItems(ctx context.Context, category, gameID string) ([]repository.Item, error)
 	GetItemByID(ctx context.Context, itemID string) (*repository.Item, error)
 	IsItemOwned(ctx context.Context, userID, itemID string) (bool, error)
-	// ListOwnedItemIDs(ctx context.Context, userID string) ([]string, error)
+	ListOwnedItemIDs(ctx context.Context, userID string) ([]string, error)
 	PurchaseItemWithStock(ctx context.Context, userID, itemID, purchaseID string, price int, records []repository.OutboxRecord) error
 	NextSpendCycle(ctx context.Context, userID, itemID string) (int, error)
 	BumpSpendCycle(ctx context.Context, userID, itemID string) error
@@ -71,11 +72,19 @@ type ShopCache interface {
 
 // Note: kafka is replaced with NATS in our project
 type shopService struct {
-	pgRepo    ShopStore
-	redisRepo ShopCache
-	js        nats.JetStreamContext
-	billing   billingPb.BillingServiceClient
-	payment   paymentPb.PaymentServiceClient
+	pgRepo     ShopStore
+	redisRepo  ShopCache
+	js         nats.JetStreamContext
+	billing    billingPb.BillingServiceClient
+	payment    paymentPb.PaymentServiceClient
+	itemFlight sync.Mutex
+	itemCalls  map[string]*shopItemsCall
+}
+
+type shopItemsCall struct {
+	wg    sync.WaitGroup
+	items []repository.Item
+	err   error
 }
 
 // New constructs the shop service. gRPC dial / NATS inventory sync live in app wiring.
@@ -92,6 +101,7 @@ func New(
 		js:        js,
 		billing:   billing,
 		payment:   payment,
+		itemCalls: make(map[string]*shopItemsCall),
 	}
 }
 
@@ -105,54 +115,72 @@ func (s *shopService) GetItems(ctx context.Context, category, gameID, userID str
 		return items, nil
 	}
 
-	// Если нет в кеше — из PostgreSQL
+	s.itemFlight.Lock()
+	if call, ok := s.itemCalls[cacheKey]; ok {
+		s.itemFlight.Unlock()
+		call.wg.Wait()
+		if call.err != nil {
+			return nil, call.err
+		}
+		items = append([]repository.Item(nil), call.items...)
+		s.applyOwnedFlags(ctx, userID, items)
+		return items, nil
+	}
+	call := &shopItemsCall{}
+	call.wg.Add(1)
+	s.itemCalls[cacheKey] = call
+	s.itemFlight.Unlock()
+
 	items, err = s.pgRepo.GetItems(ctx, category, gameID)
+	if err == nil {
+		_ = s.redisRepo.SetItems(ctx, cacheKey, items, 5*time.Minute)
+	}
+	call.items, call.err = items, err
+	call.wg.Done()
+	s.itemFlight.Lock()
+	delete(s.itemCalls, cacheKey)
+	s.itemFlight.Unlock()
 	if err != nil {
 		return nil, err
 	}
-
-	// Сохраняем в Redis (TTL 5 минут)
-	_ = s.redisRepo.SetItems(ctx, cacheKey, items, 5*time.Minute)
 
 	s.applyOwnedFlags(ctx, userID, items)
 	return items, nil
 }
 
-// applyOwnedFlags sets Owned from one inventory query (avoids N+1 IsItemOwned).
-// P1 (10.11.2026): batch — 2 SQL per shop/items (GetItems + ListOwnedItemIDs)
-// × 140 VU = 280 SQL/s. Batch owned flags by item_ids in one query:
-// SELECT item_id FROM inventory WHERE user_id = $1 AND item_id = ANY($2).
+type ownedCache interface {
+	GetOwnedIDs(ctx context.Context, userID string) ([]string, bool, error)
+	SetOwnedIDs(ctx context.Context, userID string, ids []string, ttl time.Duration) error
+	AddOwned(ctx context.Context, userID, itemID string) error
+	RemoveOwned(ctx context.Context, userID, itemID string) error
+}
+
+func (s *shopService) ownedRedis() ownedCache {
+	oc, _ := s.redisRepo.(ownedCache)
+	return oc
+}
+
+// applyOwnedFlags sets Owned from Redis when warm, else one SQL round-trip.
 func (s *shopService) applyOwnedFlags(ctx context.Context, userID string, items []repository.Item) {
 	if len(items) == 0 || userID == "" {
 		return
 	}
-	// Сбрасываем все owned в false перед установкой (чтобы кэш не влиял)
 	for i := range items {
 		items[i].Owned = false
 	}
 
-	/*
-		Почему это работает: теперь, если ids пустой (у юзера нет покупок),
-		Owned всё равно сбросится в false. Кэш в Redis не будет влиять.
-	*/
-	// ids, err := s.pgRepo.ListOwnedItemIDs(ctx, userID)
-	// if err != nil {
-	// 	return
-	// }
-
-	// One query for all ids.
-	itemIDs := make([]string, 0, len(items))
-	for _, it := range items {
-		if it.ID != "" {
-			itemIDs = append(itemIDs, it.ID)
-		}
-	}
-	if len(itemIDs) == 0 {
-		return
-	}
-	ownedIDs, err := s.pgRepo.ListOwnedItemIDsByItemIDs(ctx, userID, itemIDs)
+	ownedIDs, err := s.loadOwnedIDs(ctx, userID)
 	if err != nil {
-		return
+		itemIDs := make([]string, 0, len(items))
+		for _, it := range items {
+			if it.ID != "" {
+				itemIDs = append(itemIDs, it.ID)
+			}
+		}
+		ownedIDs, err = s.pgRepo.ListOwnedItemIDsByItemIDs(ctx, userID, itemIDs)
+		if err != nil {
+			return
+		}
 	}
 	owned := make(map[string]struct{}, len(ownedIDs))
 	for _, id := range ownedIDs {
@@ -161,6 +189,34 @@ func (s *shopService) applyOwnedFlags(ctx context.Context, userID string, items 
 	for i := range items {
 		_, items[i].Owned = owned[items[i].ID]
 	}
+}
+
+func (s *shopService) loadOwnedIDs(ctx context.Context, userID string) ([]string, error) {
+	if oc := s.ownedRedis(); oc != nil {
+		if ids, ok, err := oc.GetOwnedIDs(ctx, userID); err == nil && ok {
+			return ids, nil
+		}
+	}
+	ids, err := s.pgRepo.ListOwnedItemIDs(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if oc := s.ownedRedis(); oc != nil {
+		_ = oc.SetOwnedIDs(ctx, userID, ids, 10*time.Minute)
+	}
+	return ids, nil
+}
+
+func (s *shopService) rememberOwned(ctx context.Context, userID, itemID string, owned bool) {
+	oc := s.ownedRedis()
+	if oc == nil {
+		return
+	}
+	if owned {
+		_ = oc.AddOwned(ctx, userID, itemID)
+		return
+	}
+	_ = oc.RemoveOwned(ctx, userID, itemID)
 }
 
 // PurchaseItem spends tickets in billing, then writes stock and the outbox in the shop database.
@@ -302,6 +358,7 @@ func (s *shopService) PurchaseItem(ctx context.Context, userID, itemID string) (
 	_ = s.redisRepo.Delete(ctx, fmt.Sprintf("shop:items:%s:", item.Category))
 	_ = s.redisRepo.Delete(ctx, "shop:items:all:")
 	_ = s.redisRepo.Delete(ctx, fmt.Sprintf("balance:%s:tickets", userID))
+	s.rememberOwned(ctx, userID, itemID, true)
 
 	metrics.RecordOrder(float64(item.Price))
 
@@ -474,6 +531,7 @@ func (s *shopService) cancelPurchaseInternal(ctx context.Context, userID, itemID
 	_ = s.redisRepo.Delete(ctx, fmt.Sprintf("shop:items:%s:", item.Category))
 	_ = s.redisRepo.Delete(ctx, "shop:items:all:")
 	_ = s.redisRepo.Delete(ctx, fmt.Sprintf("balance:%s:tickets", userID))
+	s.rememberOwned(ctx, userID, itemID, false)
 
 	return &CancelResult{
 		NewBalance:     newBal,

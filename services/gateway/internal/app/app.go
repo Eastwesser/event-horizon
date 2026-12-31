@@ -8,8 +8,8 @@ import (
 	"log/slog"
 )
 
-// App is the API gateway process. HTTP route wiring lives in gateway.go
-// (extracted from the former cmd/main monolith). New/RunUntilSignal match other services.
+// App is the API gateway process. Bootstrap, middleware, and routes live in
+// bootstrap.go, engine.go, and routes.go. New/RunUntilSignal match other services.
 type App struct {
 	log    *slog.Logger
 	closer *closer.Closer

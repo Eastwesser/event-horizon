@@ -14,6 +14,7 @@ type Config struct {
     DBPassword          string
     DBName              string
     JWTSecret           string
+    JWTSecretPrevious   string
     JWTExpHours         int // legacy; prefer AccessTokenMinutes + RefreshTokenDays
     AccessTokenMinutes  int
     RefreshTokenDays    int
@@ -31,6 +32,7 @@ func Load() *Config {
         DBPassword:          getEnv("DB_PASSWORD", "eventhorizon"),
         DBName:              getEnv("DB_NAME", "eventhorizon"),
         JWTSecret:           getEnv("JWT_SECRET", "your-secret-key-change-me"),
+        JWTSecretPrevious:   getEnv("JWT_SECRET_PREVIOUS", ""),
         JWTExpHours:         getEnvAsInt("JWT_EXP_HOURS", 24),
         AccessTokenMinutes:  getEnvAsInt("JWT_ACCESS_MINUTES", 15),
         RefreshTokenDays:    getEnvAsInt("JWT_REFRESH_DAYS", 7),

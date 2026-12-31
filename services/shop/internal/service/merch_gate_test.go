@@ -41,6 +41,10 @@ func (s stubPayment) RevokeSubscription(context.Context, *paymentPb.RevokeSubscr
 	return nil, errors.New("unused")
 }
 
+func (s stubPayment) GetCommerceMetrics(context.Context, *paymentPb.GetCommerceMetricsRequest, ...grpc.CallOption) (*paymentPb.GetCommerceMetricsResponse, error) {
+	return nil, errors.New("unused")
+}
+
 func TestCheckMerchAllowed_NilClient(t *testing.T) {
 	s := &shopService{}
 	err := s.checkMerchAllowed(context.Background(), "u1")

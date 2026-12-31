@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -24,6 +25,10 @@ func Connect(ctx context.Context, dsn string) (*Client, error) {
 	cfg.MaxConns = 4
 	cfg.MinConns = 0
 	cfg.MaxConnLifetime = 5 * time.Minute
+	cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		_, err := conn.Exec(ctx, "SET default_transaction_read_only = on")
+		return err
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, err
@@ -88,7 +93,16 @@ func (c *Client) Query(ctx context.Context, sql string, limit int) (string, erro
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	rows, err := c.pool.Query(ctx, wrapped)
+	conn, err := c.pool.Acquire(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, "SET TRANSACTION READ ONLY"); err != nil {
+		// Session default_transaction_read_only is the backstop; ignore if already in autocommit.
+		_ = err
+	}
+	rows, err := conn.Query(ctx, wrapped)
 	if err != nil {
 		return "", err
 	}

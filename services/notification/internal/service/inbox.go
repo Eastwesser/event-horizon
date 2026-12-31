@@ -119,3 +119,47 @@ func (s *InboxService) HandleRecordBeaten(ctx context.Context, beatenUserID, new
 	})
 	return err
 }
+
+// HandleItemDeleted notifies the author that a catalog item was removed (MOD-2).
+func (s *InboxService) HandleItemDeleted(ctx context.Context, authorID, itemID, name, reason string) error {
+	authorID = strings.TrimSpace(authorID)
+	if authorID == "" {
+		return nil
+	}
+	if strings.TrimSpace(name) == "" {
+		name = "товар"
+	}
+	body := fmt.Sprintf("Карточка «%s» снята с витрины.", name)
+	if strings.TrimSpace(reason) != "" {
+		body += " Причина: " + strings.TrimSpace(reason)
+	}
+	src := fmt.Sprintf("inventory.item.deleted:%s", itemID)
+	_, err := s.repo.Insert(ctx, &model.Notification{
+		UserID: authorID,
+		Title:  "Товар удалён",
+		Body:   body,
+		Link:   "/inventory",
+		Source: src,
+	})
+	return err
+}
+
+// HandleItemUpdated notifies the author about a catalog change (MOD-4).
+func (s *InboxService) HandleItemUpdated(ctx context.Context, authorID, itemID, name string, price float64) error {
+	authorID = strings.TrimSpace(authorID)
+	if authorID == "" {
+		return nil
+	}
+	if strings.TrimSpace(name) == "" {
+		name = "товар"
+	}
+	src := fmt.Sprintf("inventory.item.updated:%s:%g", itemID, price)
+	_, err := s.repo.Insert(ctx, &model.Notification{
+		UserID: authorID,
+		Title:  "Товар обновлён",
+		Body:   fmt.Sprintf("Карточка «%s» изменена (цена %.0f).", name, price),
+		Link:   "/inventory",
+		Source: src,
+	})
+	return err
+}

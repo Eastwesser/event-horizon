@@ -52,3 +52,15 @@ func (r *RedisBillingRepo) DeleteBalance(ctx context.Context, userID string, cur
 func (r *RedisBillingRepo) SetNX(ctx context.Context, key string, value interface{}, expiration time.Duration) (bool, error) {
 	return r.client.SetNX(ctx, key, value, expiration).Result()
 }
+
+// IncrByExpire increments a counter and sets TTL on first write.
+func (r *RedisBillingRepo) IncrByExpire(ctx context.Context, key string, n int64, ttl time.Duration) (int64, error) {
+	val, err := r.client.IncrBy(ctx, key, n).Result()
+	if err != nil {
+		return 0, err
+	}
+	if val == n {
+		_ = r.client.Expire(ctx, key, ttl).Err()
+	}
+	return val, nil
+}

@@ -4,7 +4,7 @@ Move validation and persistence for mini-games (`SubmitScore`, per-game rules).
 
 ## Role
 
-Anti-cheat-lite validation per game id, writes player bests to Postgres, emits `score.updated` for Profile/Leaderboard pipelines.
+Anti-cheat-lite validation per game id, writes player bests to Postgres, emits `score.updated` for Profile/Leaderboard pipelines. Submit rate/dup guards use `redis-game` (`REDIS_ADDR`, default `localhost:6380`) and fail open if Redis is down.
 
 ## Ports
 

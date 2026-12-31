@@ -19,12 +19,14 @@ interface MemoryState {
   multiplier: number;
   gameOver: boolean;
   score: number;
+  level: number;
   boosted: boolean;
   boostId: string | null;
   lastSubmitRanked: boolean | null;
   lastSubmitPayload: Record<string, unknown> | null;
 
-  initGame: (opts?: { boosted?: boolean; boostId?: string | null }) => void;
+  initGame: (opts?: { boosted?: boolean; boostId?: string | null; level?: number }) => void;
+  nextLevel: (opts?: { boosted?: boolean; boostId?: string | null }) => void;
   flipCard: (index: number) => void;
   checkMatch: () => void;
   resetGame: (opts?: { boosted?: boolean; boostId?: string | null }) => void;
@@ -56,17 +58,24 @@ function shuffleArray<T>(arr: T[]): T[] {
   return shuffled;
 }
 
-// Создать колоду из 30 карт (15 пар)
-function createDeck(): Card[] {
+export const MEMORY_MAX_LEVEL = 3;
+
+export function pairsForLevel(level: number): number {
+  if (level <= 1) return 8;
+  if (level === 2) return 12;
+  return FRUIT_EMOJIS.length;
+}
+
+function createDeck(pairCount: number): Card[] {
   const pairs: Card[] = [];
   let id = 0;
-  
-  for (const emoji of FRUIT_EMOJIS) {
-    // Каждая пара — две одинаковые карты
+  const emojis = FRUIT_EMOJIS.slice(0, pairCount);
+
+  for (const emoji of emojis) {
     pairs.push({ id: id++, emoji, flipped: false, matched: false });
     pairs.push({ id: id++, emoji, flipped: false, matched: false });
   }
-  
+
   return shuffleArray(pairs);
 }
 
@@ -96,13 +105,15 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
   multiplier: 1,
   gameOver: false,
   score: 0,
+  level: 1,
   boosted: false,
   boostId: null,
   lastSubmitRanked: null,
   lastSubmitPayload: null,
 
   initGame: (opts) => {
-    const deck = createDeck();
+    const level = opts?.level ?? 1;
+    const deck = createDeck(pairsForLevel(level));
     set({
       cards: deck,
       flippedIndices: [],
@@ -112,6 +123,7 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
       multiplier: 1,
       gameOver: false,
       score: 0,
+      level,
       boosted: opts?.boosted ?? false,
       boostId: opts?.boostId ?? null,
       lastSubmitRanked: null,
@@ -230,8 +242,7 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
       newMultiplier = 1;
     }
     
-    // Проверяем, все ли пары найдены
-    const totalPairs = FRUIT_EMOJIS.length;
+    const totalPairs = pairsForLevel(get().level);
     const gameOver = newMatchedPairs === totalPairs;
     
     let finalScore = 0;
@@ -273,14 +284,19 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
   resetGame: (opts) => {
     get().initGame(opts);
   },
+
+  nextLevel: (opts) => {
+    const next = Math.min(MEMORY_MAX_LEVEL, get().level + 1);
+    get().initGame({ ...opts, level: next });
+  },
   
   calculateFinalScore: () => {
-    const { moves } = get();
-    return calculateScore(moves, FRUIT_EMOJIS.length);
+    const { moves, level } = get();
+    return calculateScore(moves, pairsForLevel(level));
   },
   
   submitScore: async () => {
-    const { score, boosted, boostId } = get();
+    const { score, boosted, boostId, level } = get();
     const userId = localStorage.getItem('userId');
     const userEmail = localStorage.getItem('userEmail') || '';
     const nickname = getNickname() || userEmail.split('@')[0] || 'Игрок';
@@ -291,7 +307,7 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
       const body: Record<string, unknown> = {
         user_id: userId,
         game_id: 'memory',
-        level: 1,
+        level,
         score,
         user_email: userEmail,
         nickname,

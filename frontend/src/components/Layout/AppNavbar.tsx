@@ -218,14 +218,25 @@ export function AppFooter() {
         className={`${shellInner} flex flex-col items-center gap-3 py-8 text-center text-sm text-text-muted sm:flex-row sm:justify-between sm:text-left`}
       >
         <p>© 2026 Event Horizon. Игры без FOMO и скрытых обнулений.</p>
-        <a
-          href="https://boosty.to/eastwesser"
-          target="_blank"
-          rel="noreferrer"
-          className="font-medium text-indigo-soft transition-colors hover:text-horizon-gold hover:underline"
-        >
-          Поддержать проект
-        </a>
+        <nav className="flex flex-wrap items-center justify-center gap-3">
+          <a href="/terms" className="hover:text-horizon-gold hover:underline">
+            Соглашение
+          </a>
+          <a href="/privacy" className="hover:text-horizon-gold hover:underline">
+            Конфиденциальность
+          </a>
+          <a href="/cookies" className="hover:text-horizon-gold hover:underline">
+            Cookie
+          </a>
+          <a
+            href="https://boosty.to/eastwesser"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-indigo-soft transition-colors hover:text-horizon-gold hover:underline"
+          >
+            Поддержать проект
+          </a>
+        </nav>
       </div>
     </footer>
   );

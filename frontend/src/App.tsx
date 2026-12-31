@@ -27,6 +27,7 @@ import { AnalyticsDashboard } from './components/Analytics/AnalyticsDashboard';
 import { HistoryPage } from './components/History/HistoryPage';
 import { AdminPage } from './components/Admin/AdminPage';
 import { FeedbackPage } from './components/Feedback/FeedbackPage';
+import { CookieBanner, LegalPage } from './components/Legal/LegalPage';
 import { useEffect, useState } from 'react';
 import { getAccessToken, hydrateAuth } from './lib/auth';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -56,7 +57,11 @@ function App() {
     <BrowserRouter>
       <ErrorBoundary label="app">
         <AchievementToast />
+        <CookieBanner />
         <Routes>
+          <Route path="/terms" element={<LegalPage kind="terms" />} />
+          <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+          <Route path="/cookies" element={<LegalPage kind="cookies" />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route

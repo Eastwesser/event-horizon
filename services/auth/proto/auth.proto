@@ -22,6 +22,7 @@ service AuthService {
     // ListUsers returns a paginated user directory for admin UIs.
     // Gateway must enforce admin role before calling this RPC.
     rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+    rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
 }
 
 message RegisterRequest {
@@ -151,4 +152,15 @@ message ListUserEntry {
 message ListUsersResponse {
     repeated ListUserEntry users = 1;
     int64 total = 2;
+}
+
+message ChangePasswordRequest {
+    string user_id = 1 [(validate.rules).string = {min_len: 1, max_len: 64}];
+    string old_password = 2 [(validate.rules).string = {min_len: 8, max_len: 128}];
+    string new_password = 3 [(validate.rules).string = {min_len: 8, max_len: 128}];
+}
+
+message ChangePasswordResponse {
+    bool success = 1;
+    string message = 2;
 }

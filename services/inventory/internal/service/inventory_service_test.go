@@ -278,6 +278,15 @@ func (s *stubOutbox) CreateItemWithOutbox(_ context.Context, _ *model.Item, even
 	return nil
 }
 
+func (s *stubOutbox) SoftDeleteItemWithOutbox(_ context.Context, _, _ string, _ []byte) error {
+	s.called = true
+	return nil
+}
+
+func (s *stubOutbox) UpdateItemWithOutbox(_ context.Context, _ *model.Item, _ string, _ []byte) error {
+	return nil
+}
+
 func TestCreateItem_ViaOutbox(t *testing.T) {
 	ob := &stubOutbox{}
 	svc := NewInventoryService(&memRepo{}, ob, nil)

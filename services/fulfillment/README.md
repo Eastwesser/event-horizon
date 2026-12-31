@@ -4,7 +4,7 @@ Digital **warehouse stub**: listens for `purchase.paid`, waits `ASSEMBLE_DELAY_S
 
 ## Role
 
-Simulates assembly/shipping for merch purchases before Shop marks `fulfilled_at`. MVP uses in-memory delay, not an external WMS. Durability comes from JetStream (durable consumer), not a local outbox.
+Simulates assembly/shipping for merch purchases before Shop marks `fulfilled_at`. WMS stub is idempotent on `purchase_uuid`. Job state is stored in `FULFILLMENT_STATE_PATH` (default `/tmp/fulfillment-jobs.json`) so a crash between paid and fulfilled can resume and republish.
 
 ## Ports
 
@@ -46,6 +46,6 @@ cd services/fulfillment
 go test ./...
 ```
 
-## Design note (P0-1)
+## Design note (P0-1 / P0-2)
 
-Outbox here is **not** required for digital cards: replay via JetStream is enough. A transactional outbox becomes relevant only when integrating a real external WMS/shipping API.
+JetStream durable consumer covers broker replay. Local job store + idempotent WMS key covers process crash after consume and before `purchase.fulfilled`. A Postgres transactional outbox is still the upgrade path for a real external WMS API.

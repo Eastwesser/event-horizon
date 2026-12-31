@@ -653,8 +653,11 @@ services:
       - DB_NAME=eventhorizon_game
       - BILLING_ADDR=billing:50053
       - LEADERBOARD_ADDR=leaderboard:50054
+      - REDIS_ADDR=event-horizon-redis-game:6379
     depends_on:
       postgres-game:
+        condition: service_healthy
+      redis-game:
         condition: service_healthy
       nats-1:
         condition: service_healthy

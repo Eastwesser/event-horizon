@@ -22,11 +22,19 @@ type CompensateFunc func(ctx context.Context, payload []byte) error
 // charged=false means no debit and the saga should abort; err is a transient failure.
 type ResumeSpendFunc func(ctx context.Context, userID, spendRef string, price int) (charged bool, err error)
 
+// ReplayPurchaseFunc finishes stock + purchase row after billing already spent.
+type ReplayPurchaseFunc func(ctx context.Context, userID, itemID, purchaseID string, price int) error
+
 type OutboxWorker struct {
 	db          *sql.DB
 	js          nats.JetStreamContext
 	compensate  CompensateFunc
 	resumeSpend ResumeSpendFunc
+	replay      ReplayPurchaseFunc
+}
+
+func (w *OutboxWorker) SetReplay(fn ReplayPurchaseFunc) {
+	w.replay = fn
 }
 
 func NewOutboxWorker(db *sql.DB, js nats.JetStreamContext, compensate CompensateFunc, resumeSpend ResumeSpendFunc) *OutboxWorker {
@@ -268,12 +276,6 @@ func (w *OutboxWorker) resumeSagas(ctx context.Context) {
 			}
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE purchase_sagas SET state = 'compensating', updated_at = NOW() WHERE id = $1::uuid
-		`, s.id); err != nil {
-			slog.Error("shop saga: mark compensating", "id", s.id, "err", err)
-			continue
-		}
 		refunds = append(refunds, s)
 	}
 	rows.Close()
@@ -287,6 +289,24 @@ func (w *OutboxWorker) resumeSagas(ctx context.Context) {
 	}
 
 	for _, s := range refunds {
+		if w.replay != nil {
+			if err := w.replay(ctx, s.userID, s.itemID, s.purchaseID, s.price); err == nil {
+				if _, err := w.db.ExecContext(ctx, `
+					UPDATE purchase_sagas SET state = 'stocked', updated_at = NOW() WHERE id = $1::uuid
+				`, s.id); err != nil {
+					slog.Error("shop saga: mark replayed stocked", "id", s.id, "err", err)
+				}
+				continue
+			} else {
+				slog.Warn("shop saga: replay failed, compensating", "id", s.id, "err", err)
+			}
+		}
+		if _, err := w.db.ExecContext(ctx, `
+			UPDATE purchase_sagas SET state = 'compensating', updated_at = NOW() WHERE id = $1::uuid
+		`, s.id); err != nil {
+			slog.Error("shop saga: mark compensating", "id", s.id, "err", err)
+			continue
+		}
 		if w.compensate == nil {
 			slog.Error("shop saga: compensator is not wired", "id", s.id)
 			continue

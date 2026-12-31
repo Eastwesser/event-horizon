@@ -104,7 +104,11 @@ func (s *InventoryService) UpdateItem(ctx context.Context, item *model.Item) err
 		}
 		item.Version = cur.Version
 	}
-	return s.repo.UpdateItem(ctx, item)
+	if err := s.repo.UpdateItem(ctx, item); err != nil {
+		return err
+	}
+	s.emitItemEvent(ctx, "inventory.item.updated", item, "")
+	return nil
 }
 
 // DeleteItem удаляет товар.
@@ -181,10 +185,64 @@ func (s *InventoryService) ReleaseItem(ctx context.Context, id string, quantity 
 
 // SoftDeleteItem - мягкое удаление
 func (s *InventoryService) SoftDeleteItem(ctx context.Context, id string) error {
+	return s.SoftDeleteItemWithReason(ctx, id, "")
+}
+
+// SoftDeleteItemWithReason soft-deletes and publishes inventory.item.deleted (MOD-1).
+func (s *InventoryService) SoftDeleteItemWithReason(ctx context.Context, id, reason string) error {
 	if id == "" {
 		return fmt.Errorf("id is required")
 	}
-	return s.repo.SoftDeleteItem(ctx, id)
+	item, err := s.repo.GetItemIncludingDeleted(ctx, id)
+	if err != nil {
+		return err
+	}
+	if s.outbox != nil {
+		payload, mErr := marshalItemEvent("inventory.item.deleted", item, reason)
+		if mErr != nil {
+			return mErr
+		}
+		if err := s.outbox.SoftDeleteItemWithOutbox(ctx, id, reason, payload); err != nil {
+			return err
+		}
+		_ = s.repo.SoftDeleteItem(ctx, id) // cache invalidate
+		return nil
+	}
+	if err := s.repo.SoftDeleteItem(ctx, id); err != nil {
+		return err
+	}
+	s.emitItemEvent(ctx, "inventory.item.deleted", item, reason)
+	return nil
+}
+
+func marshalItemEvent(eventType string, item *model.Item, reason string) ([]byte, error) {
+	event := map[string]interface{}{
+		"event":     eventType,
+		"item_id":   item.ID,
+		"author_id": item.AuthorID,
+		"name":      item.Name,
+		"price":     item.Price,
+		"reason":    reason,
+		"timestamp": time.Now().Unix(),
+	}
+	return json.Marshal(event)
+}
+
+func (s *InventoryService) emitItemEvent(ctx context.Context, eventType string, item *model.Item, reason string) {
+	if item == nil {
+		return
+	}
+	payload, err := marshalItemEvent(eventType, item, reason)
+	if err != nil {
+		return
+	}
+	if s.outbox != nil && eventType == "inventory.item.updated" {
+		_ = s.outbox.UpdateItemWithOutbox(ctx, item, eventType, payload)
+		return
+	}
+	if s.js != nil {
+		_, _ = s.js.Publish(eventType, payload)
+	}
 }
 
 // RestoreItem - восстановление после мягкого удаления

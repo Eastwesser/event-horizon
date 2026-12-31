@@ -123,6 +123,19 @@ func validateEmail(email string) error {
 	return nil
 }
 
+func (m *ChangePasswordRequest) Validate() error {
+	if m == nil {
+		return fmt.Errorf("request is nil")
+	}
+	if strings.TrimSpace(m.UserId) == "" {
+		return fmt.Errorf("user_id is required")
+	}
+	if err := validatePassword(m.OldPassword); err != nil {
+		return err
+	}
+	return validatePassword(m.NewPassword)
+}
+
 func validatePassword(password string) error {
 	n := utf8.RuneCountInString(password)
 	if n < 8 || n > 128 {

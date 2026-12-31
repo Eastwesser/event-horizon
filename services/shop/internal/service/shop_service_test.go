@@ -175,6 +175,7 @@ func newTestShop(store *mockShopStore, cache *mockShopCache, billing *stubBillin
 		pgRepo:    store,
 		redisRepo: cache,
 		billing:   billing,
+		itemCalls: make(map[string]*shopItemsCall),
 	}
 }
 

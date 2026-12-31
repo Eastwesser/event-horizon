@@ -359,7 +359,7 @@ func (h *GRPCHandler) SoftDeleteItem(ctx context.Context, req *pb.SoftDeleteItem
 	if err := checkAuthorAccess(ctx, existing.AuthorID); err != nil {
 		return nil, err
 	}
-	if err := h.service.SoftDeleteItem(ctx, req.Id); err != nil {
+	if err := h.service.SoftDeleteItemWithReason(ctx, req.Id, req.GetReason()); err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to soft delete item: %v", err)
 	}
 	return &pb.EmptyResponse{}, nil

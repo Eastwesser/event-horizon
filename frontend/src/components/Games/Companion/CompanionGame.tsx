@@ -12,6 +12,8 @@ import Notification from '../../Common/Notification/Notification';
 import { growthFromStreak, growthLabel, nextMemento, type Species } from './CompanionArt';
 import { CompanionDevice } from './CompanionScene';
 import { GameHelp } from '../../../lib/GameHelp';
+import { useGameBoost } from '../../../hooks/useGameBoost';
+import { BoostCheckbox, boostUnrankedToast } from '../BoostCheckbox';
 
 type Mood = 'happy' | 'ok' | 'sad' | 'critical';
 type Care = 'feed' | 'play' | 'rest';
@@ -120,6 +122,7 @@ export function CompanionGame() {
   const [albumOpen, setAlbumOpen] = useState(false);
   const [revealId, setRevealId] = useState<string | null>(null);
   const [revealFull, setRevealFull] = useState(false);
+  const { useBoost, setUseBoost, boostBusy, armBoost } = useGameBoost('companion');
 
   useEffect(() => {
     if (!pet) return;
@@ -234,6 +237,7 @@ export function CompanionGame() {
     if (!pet) return;
     setSaving(true);
     try {
+      const { boostId, boosted } = await armBoost();
       const body: Record<string, unknown> = {
         user_id: localStorage.getItem('userId'),
         game_id: 'companion',
@@ -244,15 +248,19 @@ export function CompanionGame() {
         seed: `companion_${pet.name}_${Date.now()}`,
         moves: [],
       };
+      if (boosted && boostId) body.boost_id = boostId;
       await api.post('/game/submit', body);
       setNotif({
-        message:
-          giftPoints > 0
+        message: boosted
+          ? boostUnrankedToast()
+          : giftPoints > 0
             ? `Забота сохранена (+${giftPoints} подарок дня)`
             : 'Забота сохранена',
         type: 'success',
       });
-      void import('../../../lib/achievements').then(({ afterRankedSubmit }) => afterRankedSubmit());
+      if (!boosted) {
+        void import('../../../lib/achievements').then(({ afterRankedSubmit }) => afterRankedSubmit());
+      }
     } catch {
       setNotif({ message: 'Не удалось сохранить', type: 'error' });
     } finally {
@@ -303,9 +311,10 @@ export function CompanionGame() {
                 Подарок дня (+{DAILY_GIFT_POINTS})
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={() => void submit()} disabled={saving}>
+            <Button size="sm" variant="ghost" onClick={() => void submit()} disabled={saving || boostBusy}>
               Сохранить счёт
             </Button>
+            <BoostCheckbox useBoost={useBoost} onChange={setUseBoost} disabled={boostBusy} gameId="companion" />
           </>
         ) : undefined
       }

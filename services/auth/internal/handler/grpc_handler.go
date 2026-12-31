@@ -228,6 +228,25 @@ func (h *AuthHandler) ListUsers(ctx context.Context, req *pb.ListUsersRequest) (
 	return &pb.ListUsersResponse{Users: out, Total: total}, nil
 }
 
+func (h *AuthHandler) ChangePassword(ctx context.Context, req *pb.ChangePasswordRequest) (*pb.ChangePasswordResponse, error) {
+	if req.GetUserId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "user_id required")
+	}
+	if err := validateCredentials("user@example.com", req.GetOldPassword()); err != nil {
+		return nil, err
+	}
+	if err := validateCredentials("user@example.com", req.GetNewPassword()); err != nil {
+		return nil, err
+	}
+	if err := h.authService.ChangePassword(ctx, req.GetUserId(), req.GetOldPassword(), req.GetNewPassword()); err != nil {
+		if errors.Is(err, model.ErrInvalidCredentials) {
+			return nil, status.Error(codes.Unauthenticated, "invalid credentials")
+		}
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	return &pb.ChangePasswordResponse{Success: true, Message: "password updated"}, nil
+}
+
 // validateCredentials mirrors intended protoc-gen-validate rules for Login/Register
 // (email format, password min_len=8, max_len=128) until .pb.validate.go is generated.
 func validateCredentials(email, password string) error {

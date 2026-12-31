@@ -17,6 +17,7 @@ import {
   type ProfileAchievement,
 } from '../../lib/achievements';
 import { setNickname } from '../../lib/nickname';
+import { clearAuth } from '../../lib/auth';
 import { useNickname } from '../../hooks/useNickname';
 import { getAvatarUrl, setAvatarUrl } from '../../lib/avatar';
 import { InventoryImageUrlField } from '../Inventory/InventoryImageUrlField';
@@ -64,6 +65,11 @@ export function Profile() {
   const [nickError, setNickError] = useState<string | null>(null);
   const [avatar, setAvatar] = useState(() => getAvatarUrl(userId));
   const [editingProfile, setEditingProfile] = useState(false);
+  const [showPassModal, setShowPassModal] = useState(false);
+  const [oldPass, setOldPass] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [passSaving, setPassSaving] = useState(false);
+  const [passError, setPassError] = useState<string | null>(null);
 
   useEffect(() => {
     const token = localStorage.getItem('accessToken');
@@ -358,9 +364,70 @@ export function Profile() {
         </div>
       </div>
 
-      <Button variant="ghost" onClick={() => setShowResetModal(true)}>
-        Сбросить статистику
-      </Button>
+      <div className="mb-4 flex flex-wrap gap-3">
+        <Button variant="ghost" onClick={() => setShowPassModal(true)}>
+          Сменить пароль
+        </Button>
+        <Button variant="ghost" onClick={() => setShowResetModal(true)}>
+          Сбросить статистику
+        </Button>
+      </div>
+
+      <Modal
+        open={showPassModal}
+        onClose={() => !passSaving && setShowPassModal(false)}
+        title="Смена пароля"
+      >
+        <label className="block text-sm text-text-secondary" htmlFor="eh-old-pass">
+          Текущий пароль
+        </label>
+        <input
+          id="eh-old-pass"
+          type="password"
+          value={oldPass}
+          onChange={(e) => setOldPass(e.target.value)}
+          className="mt-2 mb-3 w-full rounded-md border border-white/15 bg-void px-3 py-2 text-text-primary"
+        />
+        <label className="block text-sm text-text-secondary" htmlFor="eh-new-pass">
+          Новый пароль
+        </label>
+        <input
+          id="eh-new-pass"
+          type="password"
+          value={newPass}
+          onChange={(e) => setNewPass(e.target.value)}
+          className="mt-2 w-full rounded-md border border-white/15 bg-void px-3 py-2 text-text-primary"
+        />
+        {passError && <p className="mt-2 text-sm text-red-400">{passError}</p>}
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setShowPassModal(false)} disabled={passSaving}>
+            Отмена
+          </Button>
+          <Button
+            onClick={() => {
+              void (async () => {
+                setPassSaving(true);
+                setPassError(null);
+                try {
+                  await api.post('/auth/change-password', {
+                    old_password: oldPass,
+                    new_password: newPass,
+                  });
+                  clearAuth();
+                  navigate('/login');
+                } catch {
+                  setPassError('Не удалось сменить пароль');
+                } finally {
+                  setPassSaving(false);
+                }
+              })();
+            }}
+            disabled={passSaving || oldPass.length < 8 || newPass.length < 8}
+          >
+            Сохранить
+          </Button>
+        </div>
+      </Modal>
 
       <Modal
         open={showNickModal}

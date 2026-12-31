@@ -35,23 +35,33 @@ type Validator interface {
 }
 
 type Manager struct {
-	secret        []byte
-	accessTTL     time.Duration
-	refreshTTL    time.Duration
+	secret     []byte
+	previous   []byte
+	accessTTL  time.Duration
+	refreshTTL time.Duration
 }
 
 func NewManager(secret string, accessTTL, refreshTTL time.Duration) *Manager {
+	return NewManagerWithPrevious(secret, "", accessTTL, refreshTTL)
+}
+
+// NewManagerWithPrevious signs with secret and accepts previous during rotation (P1-18).
+func NewManagerWithPrevious(secret, previous string, accessTTL, refreshTTL time.Duration) *Manager {
 	if accessTTL <= 0 {
 		accessTTL = 15 * time.Minute
 	}
 	if refreshTTL <= 0 {
 		refreshTTL = 7 * 24 * time.Hour
 	}
-	return &Manager{
+	m := &Manager{
 		secret:     []byte(secret),
 		accessTTL:  accessTTL,
 		refreshTTL: refreshTTL,
 	}
+	if previous != "" && previous != secret {
+		m.previous = []byte(previous)
+	}
+	return m
 }
 
 func (m *Manager) AccessTTL() time.Duration  { return m.accessTTL }
@@ -94,18 +104,12 @@ func (m *Manager) ValidateRefreshToken(token string) (*Claims, error) {
 }
 
 func (m *Manager) validate(tokenString, wantType string) (*Claims, error) {
-	token, err := jwt.ParseWithClaims(tokenString, &Claims{}, func(t *jwt.Token) (interface{}, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, fmt.Errorf("unexpected signing method")
-		}
-		return m.secret, nil
-	})
+	claims, err := m.parseWithSecret(tokenString, m.secret)
+	if err != nil && len(m.previous) > 0 {
+		claims, err = m.parseWithSecret(tokenString, m.previous)
+	}
 	if err != nil {
 		return nil, err
-	}
-	claims, ok := token.Claims.(*Claims)
-	if !ok || !token.Valid {
-		return nil, errors.New("invalid token")
 	}
 	if claims.Type != wantType {
 		// Legacy access tokens (pre-W6) had no type claim.
@@ -118,6 +122,23 @@ func (m *Manager) validate(tokenString, wantType string) (*Claims, error) {
 	}
 	if claims.Role == "" {
 		claims.Role = "user"
+	}
+	return claims, nil
+}
+
+func (m *Manager) parseWithSecret(tokenString string, secret []byte) (*Claims, error) {
+	token, err := jwt.ParseWithClaims(tokenString, &Claims{}, func(t *jwt.Token) (interface{}, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method")
+		}
+		return secret, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	claims, ok := token.Claims.(*Claims)
+	if !ok || !token.Valid {
+		return nil, errors.New("invalid token")
 	}
 	return claims, nil
 }

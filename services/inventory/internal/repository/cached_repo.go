@@ -3,9 +3,16 @@ package repository
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	"github.com/Eastwesser/event-horizon/services/inventory/internal/model"
 )
+
+type itemCall struct {
+	wg   sync.WaitGroup
+	item *model.Item
+	err  error
+}
 
 // CachedRepository decorates InventoryRepository with Redis cache-aside (W6 pattern).
 // RedisCacheRepo remains the low-level storage adapter; this type is the repository decorator.
@@ -13,6 +20,8 @@ type CachedRepository struct {
 	next   InventoryRepository
 	outbox ItemOutboxWriter
 	cache  *RedisCacheRepo
+	flight sync.Mutex
+	calls  map[string]*itemCall
 }
 
 // NewCachedRepository wraps repo with Redis caching. Pass nil cache to disable caching.
@@ -21,7 +30,7 @@ func NewCachedRepository(next InventoryRepository, cache *RedisCacheRepo, outbox
 	if cache == nil || next == nil {
 		return next
 	}
-	return &CachedRepository{next: next, outbox: outbox, cache: cache}
+	return &CachedRepository{next: next, outbox: outbox, cache: cache, calls: make(map[string]*itemCall)}
 }
 
 func (c *CachedRepository) CreateItem(ctx context.Context, item *model.Item) error {
@@ -50,14 +59,27 @@ func (c *CachedRepository) GetItem(ctx context.Context, id string) (*model.Item,
 	if item, err := c.cache.GetItem(ctx, id); err == nil {
 		return item, nil
 	}
-	item, err := c.next.GetItem(ctx, id)
-	if err != nil {
-		return nil, err
+	c.flight.Lock()
+	if call, ok := c.calls[id]; ok {
+		c.flight.Unlock()
+		call.wg.Wait()
+		return call.item, call.err
 	}
-	if item != nil {
+	call := &itemCall{}
+	call.wg.Add(1)
+	c.calls[id] = call
+	c.flight.Unlock()
+
+	item, err := c.next.GetItem(ctx, id)
+	if err == nil && item != nil {
 		_ = c.cache.SetItem(ctx, item)
 	}
-	return item, nil
+	call.item, call.err = item, err
+	call.wg.Done()
+	c.flight.Lock()
+	delete(c.calls, id)
+	c.flight.Unlock()
+	return item, err
 }
 
 func (c *CachedRepository) UpdateItem(ctx context.Context, item *model.Item) error {

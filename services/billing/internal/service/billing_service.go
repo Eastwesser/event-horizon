@@ -35,15 +35,24 @@ type BillingCache interface {
 	DeleteBalance(ctx context.Context, userID string, currency repository.CurrencyType) error
 }
 
+type balCall struct {
+	wg  sync.WaitGroup
+	bal int
+	err error
+}
+
 type billingService struct {
 	pgRepo    BillingStore
 	redisRepo BillingCache
+	flight    sync.Mutex
+	calls     map[string]*balCall
 }
 
 func NewBillingService(pgRepo BillingStore, redisRepo BillingCache) BillingService {
 	return &billingService{
 		pgRepo:    pgRepo,
 		redisRepo: redisRepo,
+		calls:     make(map[string]*balCall),
 	}
 }
 
@@ -56,13 +65,28 @@ func (s *billingService) GetBalance(ctx context.Context, userID string, currency
 		return cached, nil
 	}
 
-	balance, err := s.pgRepo.GetBalance(ctx, userID, currency)
-	if err != nil {
-		return 0, err
+	key := userID + ":" + string(currency)
+	s.flight.Lock()
+	if call, exists := s.calls[key]; exists {
+		s.flight.Unlock()
+		call.wg.Wait()
+		return call.bal, call.err
 	}
+	call := &balCall{}
+	call.wg.Add(1)
+	s.calls[key] = call
+	s.flight.Unlock()
 
-	_ = s.redisRepo.SetBalance(ctx, userID, currency, balance, 5*time.Minute)
-	return balance, nil
+	balance, err := s.pgRepo.GetBalance(ctx, userID, currency)
+	if err == nil {
+		_ = s.redisRepo.SetBalance(ctx, userID, currency, balance, 5*time.Minute)
+	}
+	call.bal, call.err = balance, err
+	call.wg.Done()
+	s.flight.Lock()
+	delete(s.calls, key)
+	s.flight.Unlock()
+	return balance, err
 }
 
 func (s *billingService) AddCurrency(ctx context.Context, userID string, currency repository.CurrencyType, amount int, reason, referenceID string) (int, error) {

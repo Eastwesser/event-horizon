@@ -48,6 +48,25 @@ paths:
           description: Not ready
 
   # ===== ADMIN =====
+  /api/v1/admin/audit:
+    get:
+      summary: Recent admin/author write audit events (no secrets)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+      responses:
+        '200':
+          description: Newest-first audit ring
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+
   /api/v1/admin/users:
     get:
       summary: List users (admin)
@@ -255,6 +274,27 @@ paths:
                 properties:
                   success: { type: boolean }
                   message: { type: string }
+        '401':
+          description: Unauthorized
+
+  /api/v1/auth/change-password:
+    post:
+      summary: Change password (revokes sessions)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [old_password, new_password]
+              properties:
+                old_password: { type: string }
+                new_password: { type: string }
+      responses:
+        '200':
+          description: Password updated
         '401':
           description: Unauthorized
 

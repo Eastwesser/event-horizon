@@ -51,6 +51,31 @@ func TestHandlePurchasePaid_PublishesFulfilled(t *testing.T) {
 	}
 }
 
+func TestHandlePurchasePaid_IdempotentSecondCall(t *testing.T) {
+	prod := &stubProducer{}
+	svc := New(prod, slog.Default(), time.Millisecond)
+	body, err := events.PurchasePaid{
+		EventUUID:    "e1",
+		PurchaseUUID: "p-idem",
+		UserUUID:     "u1",
+		ItemUUID:     "i1",
+		Price:        42,
+	}.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := kafka.Message{Value: body}
+	if err := svc.HandlePurchasePaid(context.Background(), msg); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.HandlePurchasePaid(context.Background(), msg); err != nil {
+		t.Fatal(err)
+	}
+	if len(prod.sent) != 1 {
+		t.Fatalf("sent=%d want 1 (idempotent WMS key)", len(prod.sent))
+	}
+}
+
 func TestHandlePurchasePaid_BadPayload(t *testing.T) {
 	svc := New(&stubProducer{}, slog.Default(), time.Millisecond)
 	err := svc.HandlePurchasePaid(context.Background(), kafka.Message{Value: []byte("not-json")})

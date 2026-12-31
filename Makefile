@@ -1,4 +1,4 @@
-.PHONY: up down logs ps clean migrate-all migrate-profile restart status deploy deploy-heavy deploy-full deploy-kafka stop-heavy wait-postgres test-all test-unit test-smoke test-k6 test-k6-purchase obs-check daily seed-admin seed-shop seed-themes seed-history seed-v110 seed-lb-demo seed-card-artists fe-build fe-preview ride-on-local ride-on-local-build ride-on-dev fuzz-smoke gosec-gate release-post
+.PHONY: up down logs ps clean migrate-all migrate-profile restart status deploy deploy-heavy deploy-full deploy-kafka stop-heavy wait-postgres test-all test-unit test-smoke test-k6 test-k6-purchase obs-check daily seed-admin seed-shop seed-themes seed-history seed-v110 seed-lb-demo seed-card-artists seed-all-cards fe-build fe-preview ride-on-local ride-on-local-build ride-on-dev fuzz-smoke gosec-gate release-post
 
 # Always pass repo-root .env so ${JWT_SECRET} etc. substitute correctly.
 COMPOSE := docker compose --env-file .env -f deployments/docker-compose.cluster.yml
@@ -280,6 +280,10 @@ seed-lb-demo:
 seed-card-artists:
 	@echo "→ card artists → authors DB (synthetic user_ids)"
 	python3 scripts/seed_card_artists_authors.py
+
+seed-all-cards:
+	@echo "→ SEED-108 cards + authors (long job; use --smoke via the script for a dry check)"
+	python3 scripts/seed_all_cards.py
 
 # ===== NATS HUB =====
 build-nats-hub:

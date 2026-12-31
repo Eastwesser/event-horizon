@@ -44,6 +44,7 @@ type AuthService interface {
 	RefreshToken(ctx context.Context, refreshToken string) (*TokenPair, error)
 	Whoami(ctx context.Context, accessToken string) (*model.User, error)
 	Logout(ctx context.Context, tokenString string) error
+	ChangePassword(ctx context.Context, userID, oldPassword, newPassword string) error
 	GetUser(ctx context.Context, userID string) (*model.User, error)
 	UpdateNickname(ctx context.Context, userID, nickname string) error
 	UpdateRole(ctx context.Context, userID, role string) error
@@ -176,6 +177,9 @@ func (s *authService) RefreshToken(ctx context.Context, refreshToken string) (*T
 			return nil, model.ErrSessionStoreUnavailable
 		}
 		if !ok {
+			// Reuse of a rotated refresh jti: revoke the whole user session set (P1-19).
+			_ = s.cache.DeleteAllSessionsForUser(ctx, claims.UserID)
+			_ = s.cache.DeleteAllRefreshForUser(ctx, claims.UserID)
 			return nil, model.ErrSessionRevoked
 		}
 		_ = s.cache.DeleteRefresh(ctx, claims.JTI, claims.UserID)
@@ -245,6 +249,36 @@ func (s *authService) GetUser(ctx context.Context, userID string) (*model.User, 
 		}
 	}
 	return user, nil
+}
+
+func (s *authService) ChangePassword(ctx context.Context, userID, oldPassword, newPassword string) error {
+	if userID == "" || oldPassword == "" || newPassword == "" {
+		return model.ErrInvalidCredentials
+	}
+	user, err := s.repo.GetByID(ctx, userID)
+	if err != nil || user == nil {
+		return model.ErrInvalidCredentials
+	}
+	hash := user.PasswordHash
+	if strings.HasPrefix(hash, "$2y$") {
+		hash = "$2b$" + hash[4:]
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(oldPassword)); err != nil {
+		return model.ErrInvalidCredentials
+	}
+	next, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcryptCost)
+	if err != nil {
+		return err
+	}
+	if err := s.repo.UpdatePassword(ctx, userID, string(next)); err != nil {
+		return err
+	}
+	s.invalidateUserCache(ctx, userID)
+	if s.cache != nil {
+		_ = s.cache.DeleteAllSessionsForUser(ctx, userID)
+		_ = s.cache.DeleteAllRefreshForUser(ctx, userID)
+	}
+	return nil
 }
 
 func (s *authService) UpdateNickname(ctx context.Context, userID, nickname string) error {

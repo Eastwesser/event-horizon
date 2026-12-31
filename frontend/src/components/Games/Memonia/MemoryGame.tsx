@@ -18,6 +18,7 @@ import { Button } from '../../ui/Button';
 import { Spinner } from '../../ui/Spinner';
 import { GameHelp } from '../../../lib/GameHelp';
 import { cn } from '../../../lib/cn';
+import { MEMORY_MAX_LEVEL, pairsForLevel } from './memoryStore';
 import './memory.css';
 
 function pluralMoves(n: number): string {
@@ -54,9 +55,11 @@ export function MemoryGame() {
     lastSubmitRanked,
     initGame,
     submitScore,
+    level,
+    nextLevel,
   } = useMemoryStore();
 
-  const totalPairs = 15;
+  const totalPairs = pairsForLevel(level);
   const [saveMessage, setSaveMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [scoreSaved, setScoreSaved] = useState(false);
 
@@ -128,6 +131,7 @@ export function MemoryGame() {
       actions={<Balance />}
       stats={
         <>
+          <ScoreChip label="Уровень" value={`${level}/${MEMORY_MAX_LEVEL}`} />
           <ScoreChip label="Пары" value={`${matchedPairs}/${totalPairs}`} />
           <ScoreChip label="Ходы" value={moves} />
           <ScoreChip label="Очки" value={score} className="[&_span:last-child]:text-horizon-gold" />
@@ -176,7 +180,7 @@ export function MemoryGame() {
           <MemoryBoard skin={useAnimalCards && skins.memory.hasAnimalCards ? 'animals' : 'default'} />
         ) : (
           <div className="memory-board" aria-hidden>
-            {Array.from({ length: 30 }, (_, i) => (
+            {Array.from({ length: totalPairs * 2 }, (_, i) => (
               <MemoryCard
                 key={`preview-${i}`}
                 emoji=""
@@ -190,10 +194,23 @@ export function MemoryGame() {
         )}
       </div>
 
-      <Modal open={gameOver} onClose={() => {}} title="Победа">
+      <Modal open={gameOver} onClose={() => {}} title={level < MEMORY_MAX_LEVEL ? `Уровень ${level} пройден` : 'Победа'}>
         <p className="text-text-secondary">
           Вы нашли все {totalPairs} пар за {pluralMoves(moves)}
         </p>
+        {level < MEMORY_MAX_LEVEL && (
+          <div className="mt-4">
+            <Button
+              size="sm"
+              onClick={() => {
+                nextLevel({ boosted, boostId: useMemoryStore.getState().boostId });
+                setScoreSaved(false);
+              }}
+            >
+              Следующий уровень
+            </Button>
+          </div>
+        )}
         <div className="mt-5 text-center">
           <p className="text-xs font-medium uppercase tracking-wide text-text-muted">Очки</p>
           <p className="font-hud text-3xl font-bold text-horizon-gold">{score}</p>

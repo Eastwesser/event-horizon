@@ -130,6 +130,7 @@ message ReleaseItemResponse {
 
 message SoftDeleteItemRequest {
     string id = 1 [(validate.rules).string = {min_len: 1, max_len: 64}];
+    string reason = 2 [(validate.rules).string = {max_len: 500}];
 }
 
 message RestoreItemRequest {

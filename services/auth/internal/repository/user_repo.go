@@ -23,6 +23,7 @@ type UserRepository interface {
 	GetByEmail(ctx context.Context, email string) (*User, error)
 	GetByID(ctx context.Context, id string) (*User, error)
 	UpdateNickname(ctx context.Context, userID, nickname string) error
+	UpdatePassword(ctx context.Context, userID, passwordHash string) error
 	UpdateRole(ctx context.Context, userID, role string) error
 	GetUserScores(ctx context.Context, userID string) (map[string]int32, int32, error)
 	ListUsers(ctx context.Context, query string, limit, offset int) ([]*User, int64, error)
@@ -98,6 +99,19 @@ func (r *PostgresUserRepo) GetByID(ctx context.Context, id string) (*User, error
 func (r *PostgresUserRepo) UpdateNickname(ctx context.Context, userID, nickname string) error {
 	query, args, err := sqb.Update("users").
 		Set("nickname", nickname).
+		SetRaw("updated_at = CURRENT_TIMESTAMP").
+		Where("id = $1", userID).
+		ToSql()
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec(ctx, query, args...)
+	return err
+}
+
+func (r *PostgresUserRepo) UpdatePassword(ctx context.Context, userID, passwordHash string) error {
+	query, args, err := sqb.Update("users").
+		Set("password_hash", passwordHash).
 		SetRaw("updated_at = CURRENT_TIMESTAMP").
 		Where("id = $1", userID).
 		ToSql()

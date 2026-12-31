@@ -9,6 +9,7 @@ type ConfigProvider interface {
 	LoggerConfig() LoggerConfig
 	BillingAddr() string
 	LeaderboardAddr() string
+	RedisAddress() string
 }
 
 type GRPCConfig interface {
@@ -99,4 +100,8 @@ func (c *Config) BillingAddr() string {
 
 func (c *Config) LeaderboardAddr() string {
 	return c.LeaderboardGRPCAddr
+}
+
+func (c *Config) RedisAddress() string {
+	return c.RedisAddr
 }

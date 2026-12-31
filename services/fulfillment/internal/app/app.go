@@ -56,6 +56,11 @@ func New(ctx context.Context) (*App, error) {
 	a.closer.AddNamed("kafka consumer", func(context.Context) error { return a.consumer.Close() })
 
 	a.svc = service.New(a.producer, log, time.Duration(cfg.AssembleDelaySec)*time.Second)
+	if store, err := service.OpenJobStore(cfg.StatePath); err != nil {
+		log.Warn("fulfillment state store unavailable; memory only", "err", err)
+	} else {
+		a.svc.SetStore(store)
+	}
 
 	if cfg.NATSURL != "" {
 		nc, err := nats.Connect(cfg.NATSURL)
@@ -95,6 +100,8 @@ func New(ctx context.Context) (*App, error) {
 func (a *App) RunUntilSignal(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+
+	go a.svc.ResumePending(runCtx)
 
 	go func() {
 		a.log.Info("fulfillment health listening", "addr", a.http.Addr)

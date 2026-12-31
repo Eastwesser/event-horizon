@@ -119,6 +119,18 @@ func TestMissingUserIDRejected(t *testing.T) {
 	}
 }
 
+func TestPreviousSecretAcceptedDuringRotation(t *testing.T) {
+	oldMgr := NewManager("old-secret", time.Hour, time.Hour)
+	tok, _, _, err := oldMgr.GenerateAccessToken("u1", "a@b.c", "user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotated := NewManagerWithPrevious("new-secret", "old-secret", time.Hour, time.Hour)
+	if _, err := rotated.ValidateAccessToken(tok); err != nil {
+		t.Fatalf("previous secret should verify: %v", err)
+	}
+}
+
 func TestWrongSecretRejected(t *testing.T) {
 	m := NewManager("secret", time.Hour, time.Hour)
 	tok, _, _, err := m.GenerateAccessToken("u1", "a@b.c", "user")

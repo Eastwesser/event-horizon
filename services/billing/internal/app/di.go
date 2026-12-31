@@ -31,7 +31,6 @@ import (
 	pb "github.com/Eastwesser/event-horizon/services/billing/proto"
 )
 
-
 // ScoreEvent is the NATS payload for score.updated reward grants.
 type ScoreEvent struct {
 	UserID        string `json:"user_id"`
@@ -393,12 +392,12 @@ func (a *App) initMetricsHTTP(_ context.Context) error {
 // 	return nil
 // }
 
-// func getenv(key, def string) string {
-// 	if v := os.Getenv(key); v != "" {
-// 		return v
-// 	}
-// 	return def
-// }
+//	func getenv(key, def string) string {
+//		if v := os.Getenv(key); v != "" {
+//			return v
+//		}
+//		return def
+//	}
 func (a *App) initScoreSubscribe(_ context.Context) error {
 	billingService := a.di.svc
 	log := a.log
@@ -452,14 +451,28 @@ func (a *App) initScoreSubscribe(_ context.Context) error {
 			}
 		}
 
-		if event.TicketsEarned > 0 {
+		tickets := service.ClampGameTickets(event.GameID, event.TicketsEarned)
+		if tickets > 0 && redisRepo != nil {
+			dayKey := fmt.Sprintf("tickets:day:%s:%s:%s", event.UserID, event.GameID, time.Now().UTC().Format("2006-01-02"))
+			total, capErr := redisRepo.IncrByExpire(context.Background(), dayKey, int64(tickets), 26*time.Hour)
+			if capErr != nil {
+				log.Warn("daily ticket cap redis failed (fail-open)", "err", capErr)
+			} else if total > int64(service.DailyTicketsPerGame) {
+				overflow := int(total) - service.DailyTicketsPerGame
+				tickets -= overflow
+				if tickets < 0 {
+					tickets = 0
+				}
+			}
+		}
+		if tickets > 0 {
 			_, err := billingService.AddCurrency(context.Background(), event.UserID,
-				repository.Tickets, event.TicketsEarned, "game_reward", ticketsRefID)
+				repository.Tickets, tickets, "game_reward", ticketsRefID)
 			if err != nil {
 				log.Error("failed to add tickets", "err", err)
 				addErr = err
 			} else {
-				log.Info("added tickets", "amount", event.TicketsEarned, "user_id", event.UserID)
+				log.Info("added tickets", "amount", tickets, "user_id", event.UserID, "game_id", event.GameID)
 			}
 		}
 

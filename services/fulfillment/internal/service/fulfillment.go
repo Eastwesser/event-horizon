@@ -20,17 +20,26 @@ type FulfillmentService struct {
 	js    nats.JetStreamContext
 	log   *slog.Logger
 	delay time.Duration
+	store *JobStore
+	wms   *WMS
 }
 
 func New(out kafka.Producer, log *slog.Logger, delay time.Duration) *FulfillmentService {
 	if delay <= 0 {
 		delay = 10 * time.Second
 	}
-	return &FulfillmentService{out: out, log: log, delay: delay}
+	store, _ := OpenJobStore("")
+	return &FulfillmentService{out: out, log: log, delay: delay, store: store, wms: NewWMS(delay)}
 }
 
 func (s *FulfillmentService) SetJetStream(js nats.JetStreamContext) {
 	s.js = js
+}
+
+func (s *FulfillmentService) SetStore(store *JobStore) {
+	if store != nil {
+		s.store = store
+	}
 }
 
 func (s *FulfillmentService) HandlePurchasePaid(ctx context.Context, msg kafka.Message) error {
@@ -38,19 +47,65 @@ func (s *FulfillmentService) HandlePurchasePaid(ctx context.Context, msg kafka.M
 	if err != nil {
 		return err
 	}
-	s.log.Info("purchase paid received; assembling", "purchase", paid.PurchaseUUID, "delay", s.delay)
-	start := time.Now()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(s.delay):
+	if paid.PurchaseUUID == "" {
+		return nil
 	}
-	metrics.ObserveAssembly(time.Since(start).Seconds())
-	out := events.PurchaseFulfilled{
-		EventUUID:    uuid.NewString(),
+	if job, ok := s.store.Get(paid.PurchaseUUID); ok && job.State == "fulfilled" {
+		s.log.Info("purchase already fulfilled; skip", "purchase", paid.PurchaseUUID)
+		return nil
+	}
+	if err := s.store.Put(Job{
 		PurchaseUUID: paid.PurchaseUUID,
 		UserUUID:     paid.UserUUID,
 		ItemUUID:     paid.ItemUUID,
+		State:        "assembling",
+	}); err != nil {
+		return err
+	}
+	s.log.Info("purchase paid received; assembling", "purchase", paid.PurchaseUUID, "delay", s.delay)
+	start := time.Now()
+	if err := s.wms.Assemble(ctx, paid.PurchaseUUID); err != nil {
+		return err
+	}
+	metrics.ObserveAssembly(time.Since(start).Seconds())
+	if err := s.publishFulfilled(ctx, paid.PurchaseUUID, paid.UserUUID, paid.ItemUUID); err != nil {
+		return err
+	}
+	return s.store.Put(Job{
+		PurchaseUUID: paid.PurchaseUUID,
+		UserUUID:     paid.UserUUID,
+		ItemUUID:     paid.ItemUUID,
+		State:        "fulfilled",
+	})
+}
+
+// ResumePending republishes jobs that were assembling when the process died.
+func (s *FulfillmentService) ResumePending(ctx context.Context) {
+	for _, job := range s.store.Pending() {
+		s.log.Info("resume fulfillment job", "purchase", job.PurchaseUUID, "state", job.State)
+		if err := s.wms.Assemble(ctx, job.PurchaseUUID); err != nil {
+			s.log.Error("resume assemble", "purchase", job.PurchaseUUID, "err", err)
+			continue
+		}
+		if err := s.publishFulfilled(ctx, job.PurchaseUUID, job.UserUUID, job.ItemUUID); err != nil {
+			s.log.Error("resume publish", "purchase", job.PurchaseUUID, "err", err)
+			continue
+		}
+		_ = s.store.Put(Job{
+			PurchaseUUID: job.PurchaseUUID,
+			UserUUID:     job.UserUUID,
+			ItemUUID:     job.ItemUUID,
+			State:        "fulfilled",
+		})
+	}
+}
+
+func (s *FulfillmentService) publishFulfilled(ctx context.Context, purchase, user, item string) error {
+	out := events.PurchaseFulfilled{
+		EventUUID:    uuid.NewString(),
+		PurchaseUUID: purchase,
+		UserUUID:     user,
+		ItemUUID:     item,
 	}
 	body, err := out.Marshal()
 	if err != nil {

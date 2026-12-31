@@ -23,7 +23,6 @@ import (
 	"github.com/Eastwesser/event-horizon/platform/pkg/logger"
 	"github.com/Eastwesser/event-horizon/platform/pkg/tracing"
 	billingPb "github.com/Eastwesser/event-horizon/services/billing/proto"
-	leaderboardPb "github.com/Eastwesser/event-horizon/services/leaderboard/proto"
 	"github.com/Eastwesser/event-horizon/services/game/internal/config"
 	"github.com/Eastwesser/event-horizon/services/game/internal/handler"
 	"github.com/Eastwesser/event-horizon/services/game/internal/interceptor"
@@ -32,20 +31,20 @@ import (
 	"github.com/Eastwesser/event-horizon/services/game/internal/worker"
 	"github.com/Eastwesser/event-horizon/services/game/migrations"
 	pb "github.com/Eastwesser/event-horizon/services/game/proto"
+	leaderboardPb "github.com/Eastwesser/event-horizon/services/leaderboard/proto"
 )
 
-
 type diContainer struct {
-	cfg                 config.ConfigProvider
+	cfg config.ConfigProvider
 
-	db                  *sql.DB
-	nc                  *nats.Conn
-	js            	    nats.JetStreamContext
-	billingClient       billingPb.BillingServiceClient
-	leaderboardClient 	leaderboardPb.LeaderboardServiceClient
-	repo              	repository.GameRepository
-	svc           		service.GameService
-	api           		pb.GameServiceServer
+	db                *sql.DB
+	nc                *nats.Conn
+	js                nats.JetStreamContext
+	billingClient     billingPb.BillingServiceClient
+	leaderboardClient leaderboardPb.LeaderboardServiceClient
+	repo              repository.GameRepository
+	svc               service.GameService
+	api               pb.GameServiceServer
 }
 
 func newDiContainer(cfg config.ConfigProvider) *diContainer {
@@ -186,6 +185,7 @@ func (a *App) initDomain(_ context.Context) error {
 
 	a.di.repo = repository.NewPostgresGameRepo(a.di.db)
 	a.di.svc = service.NewGameService(a.di.repo, a.di.js, a.di.billingClient, a.di.leaderboardClient)
+	service.AttachAntiCheat(a.di.svc, service.NewRedisAntiCheat(a.cfg.RedisAddress()))
 	a.di.api = handler.NewGameHandler(a.di.svc)
 	return nil
 }

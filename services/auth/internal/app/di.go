@@ -148,7 +148,7 @@ func (a *App) initDomain(_ context.Context) error {
 	jwtCfg := a.cfg.JWTConfig()
 	accessTTL := time.Duration(jwtCfg.AccessMinutes()) * time.Minute
 	refreshTTL := time.Duration(jwtCfg.RefreshDays()) * 24 * time.Hour
-	tokens := jwtauth.NewManager(jwtCfg.Secret(), accessTTL, refreshTTL)
+	tokens := jwtauth.NewManagerWithPrevious(jwtCfg.Secret(), a.cfg.JWTSecretPrevious, accessTTL, refreshTTL)
 
 	a.di.userRepo = repository.NewPostgresUserRepo(a.di.dbpool)
 	a.di.svc = service.NewAuthService(a.di.userRepo, a.di.redisRepo, tokens)

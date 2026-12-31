@@ -12,6 +12,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/google/uuid"
 	_ "github.com/lib/pq"
 	"github.com/nats-io/nats.go"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -335,6 +336,40 @@ func (a *App) initOutbox(_ context.Context) error {
 			return true, nil
 		}
 		return false, nil
+	})
+	outboxWorker.SetReplay(func(ctx context.Context, userID, itemID, purchaseID string, price int) error {
+		item, err := a.di.pgRepo.GetItemByID(ctx, itemID)
+		if err != nil {
+			return err
+		}
+		if item == nil {
+			return fmt.Errorf("item not found")
+		}
+		event := map[string]interface{}{
+			"user_id":     userID,
+			"item_id":     itemID,
+			"item_name":   item.Name,
+			"price":       price,
+			"category":    item.Category,
+			"purchase_id": purchaseID,
+			"replay":      true,
+		}
+		eventData, _ := json.Marshal(event)
+		paid := events.PurchasePaid{
+			EventUUID:    uuid.NewString(),
+			PurchaseUUID: purchaseID,
+			UserUUID:     userID,
+			ItemUUID:     itemID,
+			Price:        int32(price),
+		}
+		paidBody, mErr := paid.Marshal()
+		if mErr != nil {
+			return mErr
+		}
+		return a.di.pgRepo.PurchaseItemWithStock(ctx, userID, itemID, purchaseID, price, []repository.OutboxRecord{
+			{EventType: "shop.purchased", Payload: eventData},
+			{EventType: kafka.TopicPurchasePaid, Payload: paidBody},
+		})
 	})
 	go outboxWorker.Start(outboxCtx)
 	a.closer.AddNamed("outbox worker", func(context.Context) error {

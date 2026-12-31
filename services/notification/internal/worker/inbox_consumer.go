@@ -16,6 +16,8 @@ const (
 	SubjectApplicationSubmitted = "author.application.submitted"
 	SubjectApplicationApproved  = "author.application.approved"
 	SubjectRecordBeaten         = "event.leaderboard.record_beaten"
+	SubjectItemDeleted          = "inventory.item.deleted"
+	SubjectItemUpdated          = "inventory.item.updated"
 )
 
 type submittedEvent struct {
@@ -41,6 +43,15 @@ type recordBeatenEvent struct {
 	NewScore       int    `json:"new_score"`
 }
 
+type itemModEvent struct {
+	Event    string  `json:"event"`
+	ItemID   string  `json:"item_id"`
+	AuthorID string  `json:"author_id"`
+	Name     string  `json:"name"`
+	Price    float64 `json:"price"`
+	Reason   string  `json:"reason"`
+}
+
 type InboxConsumer struct {
 	js    nats.JetStreamContext
 	inbox *service.InboxService
@@ -55,7 +66,7 @@ func NewInboxConsumer(js nats.JetStreamContext, inbox *service.InboxService, log
 }
 
 func (c *InboxConsumer) Start(ctx context.Context) {
-	subjects := []string{SubjectApplicationSubmitted, SubjectApplicationApproved, SubjectRecordBeaten}
+	subjects := []string{SubjectApplicationSubmitted, SubjectApplicationApproved, SubjectRecordBeaten, SubjectItemDeleted, SubjectItemUpdated}
 	for _, subj := range subjects {
 		s := subj
 		durable := "notification-inbox-" + strings.ReplaceAll(s, ".", "-")
@@ -117,6 +128,20 @@ func (c *InboxConsumer) handle(ctx context.Context, subject string, data []byte)
 			level = 1
 		}
 		return c.inbox.HandleRecordBeaten(ctx, e.BeatenUserID, e.NewNickname, e.GameID, level, e.NewScore)
+	case SubjectItemDeleted:
+		var e itemModEvent
+		if err := json.Unmarshal(data, &e); err != nil {
+			c.log.Warn("inbox poison message, acking", "subject", subject, "err", err)
+			return nil
+		}
+		return c.inbox.HandleItemDeleted(ctx, e.AuthorID, e.ItemID, e.Name, e.Reason)
+	case SubjectItemUpdated:
+		var e itemModEvent
+		if err := json.Unmarshal(data, &e); err != nil {
+			c.log.Warn("inbox poison message, acking", "subject", subject, "err", err)
+			return nil
+		}
+		return c.inbox.HandleItemUpdated(ctx, e.AuthorID, e.ItemID, e.Name, e.Price)
 	default:
 		c.log.Info("inbox ignored subject", "subject", subject)
 		return nil

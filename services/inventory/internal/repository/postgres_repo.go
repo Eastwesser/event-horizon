@@ -555,6 +555,36 @@ func (r *PostgresRepo) CreateItemWithOutbox(ctx context.Context, item *model.Ite
 	return tx.Commit()
 }
 
+// SoftDeleteItemWithOutbox soft-deletes and writes inventory.item.deleted in one transaction.
+func (r *PostgresRepo) SoftDeleteItemWithOutbox(ctx context.Context, id, reason string, eventPayload []byte) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE inventory_items SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL
+	`, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO outbox (event_type, payload) VALUES ($1, $2)
+	`, "inventory.item.deleted", eventPayload); err != nil {
+		return err
+	}
+	_ = reason
+	return tx.Commit()
+}
+
+// UpdateItemWithOutbox writes the update event after the row is already saved.
+func (r *PostgresRepo) UpdateItemWithOutbox(ctx context.Context, item *model.Item, eventType string, eventPayload []byte) error {
+	_ = item
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO outbox (event_type, payload) VALUES ($1, $2)
+	`, eventType, eventPayload)
+	return err
+}
+
 // GetItemIncludingDeleted возвращает товар по ID, даже если он мягко удален.
 // Нужен для проверки прав в SoftDeleteItem и RestoreItem.
 func (r *PostgresRepo) GetItemIncludingDeleted(ctx context.Context, id string) (*model.Item, error) {

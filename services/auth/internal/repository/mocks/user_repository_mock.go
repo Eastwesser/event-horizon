@@ -15,6 +15,7 @@ type UserRepository struct {
 	GetByEmailFn      func(ctx context.Context, email string) (*model.User, error)
 	GetByIDFn         func(ctx context.Context, id string) (*model.User, error)
 	UpdateNicknameFn  func(ctx context.Context, userID, nickname string) error
+	UpdatePasswordFn  func(ctx context.Context, userID, passwordHash string) error
 	UpdateRoleFn      func(ctx context.Context, userID, role string) error
 	GetUserScoresFn   func(ctx context.Context, userID string) (map[string]int32, int32, error)
 	ListUsersFn       func(ctx context.Context, query string, limit, offset int) ([]*model.User, int64, error)
@@ -34,6 +35,13 @@ func (m *UserRepository) GetByID(ctx context.Context, id string) (*model.User, e
 
 func (m *UserRepository) UpdateNickname(ctx context.Context, userID, nickname string) error {
 	return m.UpdateNicknameFn(ctx, userID, nickname)
+}
+
+func (m *UserRepository) UpdatePassword(ctx context.Context, userID, passwordHash string) error {
+	if m.UpdatePasswordFn == nil {
+		return nil
+	}
+	return m.UpdatePasswordFn(ctx, userID, passwordHash)
 }
 
 func (m *UserRepository) UpdateRole(ctx context.Context, userID, role string) error {
